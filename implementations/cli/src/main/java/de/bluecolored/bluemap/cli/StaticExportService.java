@@ -86,6 +86,7 @@ public final class StaticExportService {
             AddonLoader.INSTANCE.tryLoadAddons(packs);
 
             BrotliCompression.register();
+            createExportCoreConfig(configRoot, work.resolve("data"));
             createBrotliStorageConfig(configRoot, staging.resolve("maps"));
 
             List<ServerWorld> worlds = discoverWorlds(world, request.dimensions());
@@ -307,6 +308,22 @@ public final class StaticExportService {
                 compression: "%s"
                 atomic: true
                 """.formatted(escapedRoot, BrotliCompression.KEY.getFormatted()), StandardCharsets.UTF_8);
+    }
+
+    private static void createExportCoreConfig(Path configRoot, Path dataRoot) throws IOException {
+        String escapedData = dataRoot.toAbsolutePath().normalize().toString()
+                .replace("\\", "\\\\")
+                .replace("\"", "\\\"");
+        Files.writeString(configRoot.resolve("core.conf"), """
+                # The export command is an explicit request to download the Minecraft resources
+                # needed for this one-shot render. They remain in the temporary export workspace.
+                accept-download: true
+                data: "%s"
+                render-thread-count: 3
+                render-thread-priority: 5
+                scan-for-mod-resources: true
+                metrics: false
+                """.formatted(escapedData), StandardCharsets.UTF_8);
     }
 
     private static void deleteTree(Path root) throws IOException {
