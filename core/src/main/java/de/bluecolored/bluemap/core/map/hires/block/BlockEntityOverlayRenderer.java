@@ -1,0 +1,186 @@
+/*
+ * This file is part of BlueMap, licensed under the MIT License (MIT).
+ *
+ * Copyright (c) Blue (Lukas Rieger) <https://bluecolored.de>
+ * Copyright (c) contributors
+ *
+ * Permission is hereby granted, free of charge, to any person obtaining a copy
+ * of this software and associated documentation files (the "Software"), to deal
+ * in the Software without restriction, including without limitation the rights
+ * to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the Software is
+ * furnished to do so, subject to the following conditions:
+ *
+ * The above copyright notice and this permission notice shall be included in
+ * all copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+ * IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+ * FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+ * AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+ * LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+ * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+ * THE SOFTWARE.
+ */
+package de.bluecolored.bluemap.core.map.hires.block;
+
+import de.bluecolored.bluemap.core.map.TextureGallery;
+import de.bluecolored.bluemap.core.map.hires.TileModelView;
+import de.bluecolored.bluemap.core.map.hires.entity.special.SpecialEntityRenderUtil;
+import de.bluecolored.bluemap.core.resources.pack.resourcepack.ResourcePack;
+import de.bluecolored.bluemap.core.resources.pack.resourcepack.texture.Texture;
+import de.bluecolored.bluemap.core.util.Key;
+import de.bluecolored.bluemap.core.world.BlockEntity;
+import de.bluecolored.bluemap.core.world.block.BlockNeighborhood;
+import de.bluecolored.bluemap.core.world.mca.blockentity.BannerBlockEntity;
+import de.bluecolored.bluemap.core.world.mca.blockentity.SignBlockEntity;
+
+import java.awt.*;
+import java.awt.image.BufferedImage;
+import java.util.List;
+import java.util.Map;
+
+final class BlockEntityOverlayRenderer {
+    private static final String[] DYE_NAMES = {
+            "white","orange","magenta","light_blue","yellow","lime","pink","gray",
+            "light_gray","cyan","purple","blue","brown","green","red","black"
+    };
+    private static final int[] DYE_COLORS = {
+            0xF9FFFE,0xF9801D,0xC74EBD,0x3AB3DA,0xFED83D,0x80C71F,0xF38BAA,0x474F52,
+            0x9D9D97,0x169C9C,0x8932B8,0x3C44AA,0x835432,0x5E7C16,0xB02E26,0x1D1D21
+    };
+    private static final Map<String, String> LEGACY_PATTERNS = Map.ofEntries(
+            Map.entry("bs","stripe_bottom"), Map.entry("ts","stripe_top"), Map.entry("ls","stripe_left"),
+            Map.entry("rs","stripe_right"), Map.entry("cs","stripe_center"), Map.entry("ms","stripe_middle"),
+            Map.entry("drs","stripe_downright"), Map.entry("dls","stripe_downleft"), Map.entry("ss","small_stripes"),
+            Map.entry("cr","cross"), Map.entry("sc","straight_cross"), Map.entry("ld","diagonal_left"),
+            Map.entry("rud","diagonal_up_right"), Map.entry("lud","diagonal_up_left"), Map.entry("rd","diagonal_right"),
+            Map.entry("vh","half_vertical"), Map.entry("vhr","half_vertical_right"), Map.entry("hh","half_horizontal"),
+            Map.entry("hhb","half_horizontal_bottom"), Map.entry("bl","square_bottom_left"),
+            Map.entry("br","square_bottom_right"), Map.entry("tl","square_top_left"), Map.entry("tr","square_top_right"),
+            Map.entry("bt","triangle_bottom"), Map.entry("tt","triangle_top"), Map.entry("bts","triangles_bottom"),
+            Map.entry("tts","triangles_top"), Map.entry("mc","circle"), Map.entry("mr","rhombus"),
+            Map.entry("bo","border"), Map.entry("cbo","curly_border"), Map.entry("bri","bricks"),
+            Map.entry("gra","gradient"), Map.entry("gru","gradient_up"), Map.entry("cre","creeper"),
+            Map.entry("sku","skull"), Map.entry("flo","flower"), Map.entry("moj","mojang"), Map.entry("glb","globe"),
+            Map.entry("pig","piglin"), Map.entry("flw","flow"), Map.entry("gus","guster")
+    );
+
+    private final ResourcePack resourcePack;
+    private final TextureGallery textureGallery;
+
+    BlockEntityOverlayRenderer(ResourcePack resourcePack, TextureGallery textureGallery) {
+        this.resourcePack = resourcePack;
+        this.textureGallery = textureGallery;
+    }
+
+    void render(BlockNeighborhood block, TileModelView model) {
+        String blockName = block.getBlockState().getId().getValue();
+        if (!blockName.contains("sign") && !blockName.contains("banner")) return;
+        BlockEntity blockEntity = block.getBlockEntity();
+        if (blockEntity instanceof SignBlockEntity sign) renderSign(block, sign, model);
+        else if (blockEntity instanceof BannerBlockEntity banner) renderBanner(block, banner, model);
+    }
+
+    private void renderSign(BlockNeighborhood block, SignBlockEntity sign, TileModelView model) {
+        String blockName = block.getBlockState().getId().getValue();
+        boolean wall = blockName.contains("wall_");
+        boolean hanging = blockName.contains("hanging_sign");
+        float minY = wall ? 4.4f / 16f : hanging ? 0.28f : 9.4f / 16f;
+        float maxY = wall ? 12.25f / 16f : hanging ? 0.78f : 17.25f / 16f;
+        float frontZ = wall ? 0.245f / 16f : 7.2f / 16f;
+        float backZ = wall ? 1.755f / 16f : 8.8f / 16f;
+        int sky = block.getSunLightLevel(), light = block.getBlockLightLevel();
+        try {
+            SignBlockEntity.TextData front = sign.getFrontText();
+            if (front != null) {
+                BufferedImage image = signTexture(front);
+                int material = SpecialEntityRenderUtil.registerTexture(textureGallery, "sign", image);
+                SpecialEntityRenderUtil.addQuad(model, material, 0.04f,minY,0.96f,maxY,frontZ,sky,
+                        front.isHasGlowingText() ? 15 : light,false);
+            }
+            SignBlockEntity.TextData back = sign.getBackText();
+            if (back != null) {
+                BufferedImage image = signTexture(back);
+                int material = SpecialEntityRenderUtil.registerTexture(textureGallery, "sign", image);
+                SpecialEntityRenderUtil.addQuad(model, material, 0.04f,minY,0.96f,maxY,backZ,sky,
+                        back.isHasGlowingText() ? 15 : light,true);
+            }
+        } catch (Exception ignored) {}
+    }
+
+    private BufferedImage signTexture(SignBlockEntity.TextData data) {
+        int rgb = dyeColor(data.getColor());
+        int foreground = 0xff000000 | rgb;
+        return SpecialEntityRenderUtil.renderText(data.getMessages(), 120, foreground, 0x00000000,
+                data.isHasGlowingText(), 0);
+    }
+
+    private void renderBanner(BlockNeighborhood block, BannerBlockEntity banner, TileModelView model) {
+        try {
+            String blockName = block.getBlockState().getId().getValue();
+            String baseName = blockName.substring(0, blockName.indexOf("_banner"));
+            BufferedImage image = new BufferedImage(64, 128, BufferedImage.TYPE_INT_ARGB);
+            Graphics2D graphics = image.createGraphics();
+            graphics.setColor(new Color(0xff000000 | dyeColor(baseName), true));
+            graphics.fillRect(0, 0, image.getWidth(), image.getHeight());
+            graphics.dispose();
+            for (BannerBlockEntity.Pattern pattern : banner.getPatterns())
+                applyPattern(image, pattern);
+
+            int material = SpecialEntityRenderUtil.registerTexture(textureGallery, "banner", image);
+            boolean wall = blockName.contains("wall_banner");
+            float minY = wall ? -14.5f / 16f : 1.5f / 16f;
+            float maxY = wall ? 13.3f / 16f : 29.3f / 16f;
+            float z = wall ? 14.45f / 16f : 6.95f / 16f;
+            SpecialEntityRenderUtil.addDoubleSidedQuad(model, material, 1.25f/16f,minY,14.75f/16f,maxY,z,
+                    block.getSunLightLevel(), block.getBlockLightLevel());
+        } catch (Exception ignored) {}
+    }
+
+    private void applyPattern(BufferedImage target, BannerBlockEntity.Pattern pattern) throws Exception {
+        String id = patternId(pattern.getPattern());
+        Texture maskTexture = resourcePack.getTextures().get(Key.minecraft("entity/banner/" + id));
+        if (maskTexture == null) return;
+        BufferedImage mask = maskTexture.getTextureImage();
+        int color = dyeColor(pattern.getColor());
+        for (int y = 0; y < target.getHeight(); y++) {
+            for (int x = 0; x < target.getWidth(); x++) {
+                int source = mask.getRGB(x * mask.getWidth() / target.getWidth(), y * mask.getHeight() / target.getHeight());
+                int alpha = source >>> 24;
+                if (alpha == 0) continue;
+                int old = target.getRGB(x, y);
+                float a = alpha / 255f;
+                int r = Math.round(((color >> 16) & 0xff) * a + ((old >> 16) & 0xff) * (1f - a));
+                int g = Math.round(((color >> 8) & 0xff) * a + ((old >> 8) & 0xff) * (1f - a));
+                int b = Math.round((color & 0xff) * a + (old & 0xff) * (1f - a));
+                target.setRGB(x, y, 0xff000000 | r << 16 | g << 8 | b);
+            }
+        }
+    }
+
+    private static String patternId(Object value) {
+        if (value instanceof Key key) return key.getValue();
+        if (value instanceof Map<?, ?> map) {
+            Object asset = map.get("asset_id");
+            if (asset != null) value = asset;
+        }
+        String id = String.valueOf(value);
+        int colon = id.indexOf(':');
+        if (colon >= 0) id = id.substring(colon + 1);
+        return LEGACY_PATTERNS.getOrDefault(id, id);
+    }
+
+    private static int dyeColor(Object value) {
+        if (value instanceof Number number) {
+            int index = number.intValue();
+            return DYE_COLORS[Math.max(0, Math.min(DYE_COLORS.length - 1, index))];
+        }
+        return dyeColor(String.valueOf(value));
+    }
+
+    private static int dyeColor(String name) {
+        for (int i = 0; i < DYE_NAMES.length; i++) if (DYE_NAMES[i].equals(name)) return DYE_COLORS[i];
+        return DYE_COLORS[15];
+    }
+}

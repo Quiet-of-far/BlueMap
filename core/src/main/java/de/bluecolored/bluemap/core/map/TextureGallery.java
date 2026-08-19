@@ -47,15 +47,18 @@ public class TextureGallery {
 
     private final Map<Key, TextureMapping> textureMappings;
     private int nextId;
+    private volatile boolean dirty;
 
     public TextureGallery() {
         this.textureMappings = new HashMap<>();
         this.nextId = 0;
+        this.dirty = false;
     }
 
     public void clear() {
         this.textureMappings.clear();
         this.nextId = 0;
+        this.dirty = true;
     }
 
     public int get(@Nullable Key textureResourcePath) {
@@ -66,11 +69,23 @@ public class TextureGallery {
 
     public synchronized void put(Key key, Texture texture) {
         textureMappings.compute(key, (r, mapping) -> {
-            if (mapping == null)
+            if (mapping == null) {
+                dirty = true;
                 return new TextureMapping(nextId++, texture);
-            else if (texture != null) mapping.setTexture(texture);
+            } else if (texture != null && mapping.getTexture() != texture) {
+                mapping.setTexture(texture);
+                dirty = true;
+            }
             return mapping;
         });
+    }
+
+    public boolean isDirty() {
+        return dirty;
+    }
+
+    public void markClean() {
+        dirty = false;
     }
 
     public synchronized void put(ResourcePool<Texture> texturePool) {
@@ -117,6 +132,7 @@ public class TextureGallery {
                     gallery.textureMappings.putIfAbsent(texture.getKey(), new TextureMapping(ordinal, texture));
                 }
             }
+            gallery.markClean();
         } catch (JsonParseException ex) {
             throw new IOException(ex);
         }

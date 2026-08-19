@@ -75,6 +75,17 @@ public interface World {
     Collection<Vector2i> listRegions();
 
     /**
+     * Iterates the timestamps of entity chunks stored in a region. Worlds which
+     * do not use a separate entity store may keep the default no-op.
+     */
+    default void iterateEntityChunkTimestamps(int regionX, int regionZ, ChunkTimestampConsumer consumer) throws IOException {}
+
+    /** Returns whether either block or entity data exists for this region. */
+    default boolean regionExists(int regionX, int regionZ) {
+        return getRegion(regionX, regionZ).exists();
+    }
+
+    /**
      * Creates and returns a new {@link WatchService} which watches for any changes in this worlds regions.
      * @throws IOException if an IOException occurred while creating the watch-service
      * @throws UnsupportedOperationException if watching this world is not supported
@@ -106,6 +117,11 @@ public interface World {
     void invalidateChunkCache(int x, int z);
 
     void iterateEntities(int minX, int minZ, int maxX, int maxZ, Consumer<Entity> entityConsumer);
+
+    @FunctionalInterface
+    interface ChunkTimestampConsumer {
+        void accept(int chunkX, int chunkZ, int lastModified);
+    }
 
     /**
      * Generates a unique world-id based on a path and a dimension

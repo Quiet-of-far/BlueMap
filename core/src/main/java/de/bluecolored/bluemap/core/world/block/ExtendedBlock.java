@@ -51,6 +51,7 @@ public class ExtendedBlock implements BlockAccess {
 
     private boolean insideRenderBoundsCalculated, insideRenderBounds;
     private boolean isCaveCalculated, isCave;
+    private boolean caveRemovalEnabled = true;
 
     public ExtendedBlock(BlockAccess blockAccess, ResourcePack resourcePack, RenderSettings renderSettings, DimensionType dimensionType) {
         this.blockAccess = Objects.requireNonNull(blockAccess);
@@ -93,8 +94,14 @@ public class ExtendedBlock implements BlockAccess {
         this.insideRenderBounds = extendedBlock.insideRenderBounds;
         this.isCaveCalculated = extendedBlock.isCaveCalculated;
         this.isCave = extendedBlock.isCave;
+        this.caveRemovalEnabled = extendedBlock.caveRemovalEnabled;
         this.renderMask = extendedBlock.renderMask;
         this.maskArea.copyFrom(extendedBlock.maskArea);
+    }
+
+    @Override
+    public World getWorld() {
+        return blockAccess.getWorld();
     }
 
     @Override
@@ -157,6 +164,7 @@ public class ExtendedBlock implements BlockAccess {
     }
 
     public boolean isRemoveIfCave() {
+        if (!caveRemovalEnabled) return false;
         if (!isCaveCalculated) {
             isCave = getY() < renderSettings.getRemoveCavesBelowY() &&
                     (
@@ -168,6 +176,10 @@ public class ExtendedBlock implements BlockAccess {
         }
 
         return isCave;
+    }
+
+    public void setCaveRemovalEnabled(boolean caveRemovalEnabled) {
+        this.caveRemovalEnabled = caveRemovalEnabled;
     }
 
     protected static class MaskArea {

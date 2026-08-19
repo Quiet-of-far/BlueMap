@@ -106,12 +106,6 @@ public class ResourceModelRenderer implements EntityRenderer {
         this.sunLight = blockLightData.getSkyLight();
         this.blockLight = blockLightData.getBlockLight();
 
-        // filter out entities that are in a "cave" that should not be rendered
-        if (
-                block.isRemoveIfCave() &&
-                        (renderSettings.isCaveDetectionUsesBlockLight() ? Math.max(blockLight, sunLight) : sunLight) == 0
-        ) return;
-
         // render model
         int modelStart = this.tileModel.getStart();
 

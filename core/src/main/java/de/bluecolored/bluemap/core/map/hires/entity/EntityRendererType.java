@@ -27,6 +27,7 @@ package de.bluecolored.bluemap.core.map.hires.entity;
 import de.bluecolored.bluemap.core.util.Key;
 import de.bluecolored.bluemap.core.util.Keyed;
 import de.bluecolored.bluemap.core.util.Registry;
+import de.bluecolored.bluemap.entities.Addon;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import lombok.experimental.Delegate;
@@ -40,6 +41,7 @@ public interface EntityRendererType extends Keyed, EntityRendererFactory {
             DEFAULT,
             MISSING
     );
+    boolean BUILTIN_RENDERERS_LOADED = Addon.register();
 
     /**
      * If the loaded resourcepack does not have any resources for this entity, this method will be called.

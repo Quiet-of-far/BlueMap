@@ -38,13 +38,15 @@ import java.util.concurrent.TimeUnit;
 
 public class MCAWorldRegionWatchService implements WatchService<Vector2i> {
 
-    private final Path regionFolder;
+    private final Path[] regionFolders;
     private final java.nio.file.WatchService watchService;
-    private boolean initialized;
+    private final boolean[] initialized;
 
-    public MCAWorldRegionWatchService(Path regionFolder) throws IOException {
-        this.regionFolder = regionFolder;
-        this.watchService = regionFolder.getFileSystem().newWatchService();
+    public MCAWorldRegionWatchService(Path... regionFolders) throws IOException {
+        if (regionFolders.length == 0) throw new IllegalArgumentException("At least one region folder is required");
+        this.regionFolders = regionFolders.clone();
+        this.initialized = new boolean[regionFolders.length];
+        this.watchService = regionFolders[0].getFileSystem().newWatchService();
     }
 
     @Override
@@ -63,8 +65,10 @@ public class MCAWorldRegionWatchService implements WatchService<Vector2i> {
     public @Nullable List<Vector2i> poll(long timeout, TimeUnit unit) throws IOException, InterruptedException {
         long endTime = System.currentTimeMillis() + unit.toMillis(timeout);
 
-        FileHelper.awaitExistence(regionFolder, timeout, unit);
-        if (!ensureInitialization()) return null;
+        if (!ensureInitialization()) {
+            FileHelper.awaitExistence(regionFolders[0], timeout, unit);
+            if (!ensureInitialization()) return null;
+        }
 
         long now = System.currentTimeMillis();
         if (now >= endTime) return null;
@@ -81,7 +85,8 @@ public class MCAWorldRegionWatchService implements WatchService<Vector2i> {
     @Override
     public List<Vector2i> take() throws IOException, InterruptedException {
         while (!ensureInitialization())
-            FileHelper.awaitExistence(regionFolder, 1, TimeUnit.HOURS);
+            for (Path regionFolder : regionFolders)
+                FileHelper.awaitExistence(regionFolder, 1, TimeUnit.HOURS);
 
         try {
             WatchKey key = watchService.take();
@@ -93,16 +98,19 @@ public class MCAWorldRegionWatchService implements WatchService<Vector2i> {
 
     @SuppressWarnings("BooleanMethodIsAlwaysInverted")
     private synchronized boolean ensureInitialization() throws IOException {
-        if (initialized) return true;
-        if (!Files.exists(regionFolder)) return false;
-
-        regionFolder.register(this.watchService,
-                StandardWatchEventKinds.ENTRY_CREATE,
-                StandardWatchEventKinds.ENTRY_MODIFY,
-                StandardWatchEventKinds.ENTRY_DELETE
-        );
-        initialized = true;
-        return true;
+        boolean anyInitialized = false;
+        for (int i = 0; i < regionFolders.length; i++) {
+            if (!initialized[i] && Files.exists(regionFolders[i])) {
+                regionFolders[i].register(this.watchService,
+                        StandardWatchEventKinds.ENTRY_CREATE,
+                        StandardWatchEventKinds.ENTRY_MODIFY,
+                        StandardWatchEventKinds.ENTRY_DELETE
+                );
+                initialized[i] = true;
+            }
+            anyInitialized |= initialized[i];
+        }
+        return anyInitialized;
     }
 
     @Override

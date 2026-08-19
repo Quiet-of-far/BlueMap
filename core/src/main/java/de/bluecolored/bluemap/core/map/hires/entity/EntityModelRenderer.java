@@ -33,6 +33,8 @@ import de.bluecolored.bluemap.core.resources.pack.resourcepack.entitystate.Entit
 import de.bluecolored.bluemap.core.resources.pack.resourcepack.entitystate.Part;
 import de.bluecolored.bluemap.core.util.Caches;
 import de.bluecolored.bluemap.core.world.Entity;
+import de.bluecolored.bluemap.core.world.mca.entity.ItemFrameEntity;
+import de.bluecolored.bluemap.core.world.mca.entity.PaintingEntity;
 import de.bluecolored.bluemap.core.world.block.BlockNeighborhood;
 
 public class EntityModelRenderer {
@@ -64,7 +66,8 @@ public class EntityModelRenderer {
         tileModel.initialize(modelStart);
 
         // apply entity rotation
-        tileModel.rotateYXZ(0f, 180f - entity.getRotation().getX(), 0f);
+        if (!(entity instanceof ItemFrameEntity) && !(entity instanceof PaintingEntity))
+            tileModel.rotateYXZ(0f, 180f - entity.getRotation().getX(), 0f);
     }
 
 }

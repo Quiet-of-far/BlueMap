@@ -170,9 +170,9 @@ public class BmMap {
         savePlayerState();
         saveMapSettings();
 
-        // only save texture gallery if not present in storage
+        // Dynamic entity/block-entity renderers may add textures while tiles are rendered.
         try {
-            if (!storage.textures().exists())
+            if (textureGallery.isDirty() || !storage.textures().exists())
                 saveTextureGallery();
         } catch (IOException e) {
             Logger.global.logError("Failed to read texture gallery for map '" + getId() + "'!", e);
@@ -195,6 +195,7 @@ public class BmMap {
     private void saveTextureGallery() {
         try (OutputStream out = storage.textures().write()) {
             this.textureGallery.writeTexturesFile(out);
+            this.textureGallery.markClean();
         } catch (IOException ex) {
             Logger.global.logError("Failed to save textures for map '" + getId() + "'!", ex);
         }

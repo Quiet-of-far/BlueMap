@@ -66,6 +66,7 @@ public class ResourceModelRenderer implements BlockRenderer {
     @Getter private final TextureGallery textureGallery;
     @Getter private final RenderSettings renderSettings;
     @Getter private final BlockColorCalculator blockColorCalculator;
+    private final BlockEntityOverlayRenderer blockEntityOverlayRenderer;
 
     private final VectorM3f[] corners = new VectorM3f[8];
     private final VectorM2f[] rawUvs = new VectorM2f[4];
@@ -86,6 +87,7 @@ public class ResourceModelRenderer implements BlockRenderer {
         this.textureGallery = textureGallery;
         this.renderSettings = renderSettings;
         this.blockColorCalculator = resourcePack.createBlockColorCalculator();
+        this.blockEntityOverlayRenderer = new BlockEntityOverlayRenderer(resourcePack, textureGallery);
 
         for (int i = 0; i < corners.length; i++) corners[i] = new VectorM3f(0, 0, 0);
         for (int i = 0; i < rawUvs.length; i++) rawUvs[i] = new VectorM2f(0, 0);
@@ -115,6 +117,8 @@ public class ResourceModelRenderer implements BlockRenderer {
                 buildModelElementResource(element, blockModel.initialize());
             }
         }
+
+        blockEntityOverlayRenderer.render(block, blockModel.initialize());
 
         if (color.a > 0) {
             color.flatten().straight();

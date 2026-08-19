@@ -54,6 +54,7 @@ public class EntityRenderPass implements RenderPass {
     @Override
     public void render(World world, Vector3i modelMin, Vector3i modelMax, Vector3i modelAnchor, TileModelView model, TileMetaConsumer tileMetaConsumer) {
         BlockNeighborhood block = new BlockNeighborhood(new Block(world, 0, 0, 0), resourcePack, renderSettings, world.getDimensionType());
+        block.setCaveRemovalEnabled(false);
         world.iterateEntities(modelMin.getX(), modelMin.getZ(), modelMax.getX(), modelMax.getZ(), entity -> {
             Vector3d pos = entity.getPos();
             block.set(pos.getFloorX(), pos.getFloorY(), pos.getFloorZ());

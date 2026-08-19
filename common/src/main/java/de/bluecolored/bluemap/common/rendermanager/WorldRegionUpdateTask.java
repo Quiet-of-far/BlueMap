@@ -111,6 +111,11 @@ public final class WorldRegionUpdateTask implements MapRenderTask, SerializableR
                         )] = timestamp;
                         map.getWorld().invalidateChunkCache(x, z);
                     });
+            map.getWorld().iterateEntityChunkTimestamps(regionPos.getX(), regionPos.getY(), (x, z, timestamp) -> {
+                int index = chunkIndex(x - chunkMin.getX(), z - chunkMin.getY());
+                chunkHashes[index] = 31 * chunkHashes[index] + timestamp;
+                map.getWorld().invalidateChunkCache(x, z);
+            });
         } catch (IOException ex) {
             Logger.global.logError("Failed to load chunks for region " + regionPos, ex);
             cancel();
@@ -246,7 +251,7 @@ public final class WorldRegionUpdateTask implements MapRenderTask, SerializableR
         }
 
         // update region last updated time
-        if (map.getWorld().getRegion(regionPos.getX(), regionPos.getY()).exists()) {
+        if (map.getWorld().regionExists(regionPos.getX(), regionPos.getY())) {
             map.getMapRegionState().set(regionPos.getX(), regionPos.getY(), (int) (System.currentTimeMillis() / 1000));
         } else {
             map.getMapRegionState().delete(regionPos.getX(), regionPos.getY());

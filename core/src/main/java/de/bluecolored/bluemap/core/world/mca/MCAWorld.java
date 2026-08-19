@@ -52,6 +52,7 @@ import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Collection;
+import java.util.HashSet;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 
@@ -111,12 +112,33 @@ public class MCAWorld implements World {
 
     @Override
     public Collection<Vector2i> listRegions() {
-        return blockChunkGrid.listRegions();
+        Collection<Vector2i> blockRegions = blockChunkGrid.listRegions();
+        Collection<Vector2i> entityRegions = entityChunkGrid.listRegions();
+        if (entityRegions.isEmpty()) return blockRegions;
+
+        HashSet<Vector2i> regions = new HashSet<>(blockRegions);
+        regions.addAll(entityRegions);
+        return regions;
     }
 
     @Override
     public WatchService<Vector2i> createRegionWatchService() throws IOException {
-        return blockChunkGrid.createRegionWatchService();
+        return new MCAWorldRegionWatchService(
+                dimensionFolder.resolve("region"),
+                dimensionFolder.resolve("entities")
+        );
+    }
+
+    @Override
+    public void iterateEntityChunkTimestamps(int regionX, int regionZ, ChunkTimestampConsumer consumer) throws IOException {
+        entityChunkGrid.getRegion(regionX, regionZ)
+                .iterateAllChunks((de.bluecolored.bluemap.core.world.ChunkConsumer.ListOnly<MCAEntityChunk>) consumer::accept);
+    }
+
+    @Override
+    public boolean regionExists(int regionX, int regionZ) {
+        return blockChunkGrid.getRegion(regionX, regionZ).exists() ||
+                entityChunkGrid.getRegion(regionX, regionZ).exists();
     }
 
     @Override

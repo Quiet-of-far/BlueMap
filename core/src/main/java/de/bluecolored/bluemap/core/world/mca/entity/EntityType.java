@@ -28,12 +28,14 @@ import de.bluecolored.bluemap.core.util.Key;
 import de.bluecolored.bluemap.core.util.Keyed;
 import de.bluecolored.bluemap.core.util.Registry;
 import de.bluecolored.bluemap.core.world.Entity;
+import de.bluecolored.bluemap.entities.Addon;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 
 public interface EntityType extends Keyed {
 
     Registry<EntityType> REGISTRY = new Registry<>();
+    boolean BUILTIN_TYPES_LOADED = Addon.register();
 
     Class<? extends Entity> getEntityClass();
 

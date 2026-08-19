@@ -27,6 +27,7 @@ package de.bluecolored.bluemap.core.world.block;
 import de.bluecolored.bluemap.core.world.BlockEntity;
 import de.bluecolored.bluemap.core.world.BlockState;
 import de.bluecolored.bluemap.core.world.LightData;
+import de.bluecolored.bluemap.core.world.World;
 import de.bluecolored.bluemap.core.world.biome.Biome;
 import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.Nullable;
@@ -41,6 +42,8 @@ public interface BlockAccess {
     int getX();
     int getY();
     int getZ();
+
+    World getWorld();
 
     BlockState getBlockState();
     LightData getLightData();
