@@ -347,6 +347,10 @@ public class BlueMapCLI {
         BlueMapService blueMap = null;
 
         try {
+            if (args.length > 0 && "export".equals(args[0])) {
+                StaticExportCommand.run(Arrays.copyOfRange(args, 1, args.length));
+                return;
+            }
             CommandLine cmd = parser.parse(BlueMapCLI.createOptions(), args, false);
 
             if (cmd.hasOption("b")) {
@@ -486,6 +490,9 @@ public class BlueMapCLI {
             System.exit(1);
         } catch (RuntimeException e) {
             Logger.global.logError("An unexpected error occurred!", e);
+            System.exit(1);
+        } catch (Exception e) {
+            Logger.global.logError("Static export failed!", e);
             System.exit(1);
         }
     }

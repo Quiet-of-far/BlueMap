@@ -25,6 +25,7 @@
 package de.bluecolored.bluemap.common.config;
 
 import lombok.Getter;
+import lombok.Setter;
 import org.spongepowered.configurate.objectmapping.ConfigSerializable;
 
 import java.nio.file.Path;
@@ -66,12 +67,17 @@ public class WebappConfig {
     private String liveDataRoot = "maps";
 
     private boolean clientDecompression = false;
+    @Setter private boolean staticExport = false;
 
     private LinkedHashSet<String> scripts = new LinkedHashSet<>();
     private LinkedHashSet<String> styles = new LinkedHashSet<>();
 
     public Optional<String> getStartLocation() {
         return Optional.ofNullable(startLocation);
+    }
+
+    public void setClientDecompression(boolean clientDecompression) {
+        this.clientDecompression = clientDecompression;
     }
 
 }

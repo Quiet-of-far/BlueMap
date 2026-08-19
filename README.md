@@ -35,6 +35,18 @@ So as long as your CPU is not fully utilized, your server should not be slowed d
 You can download BlueMap from [here](https://github.com/BlueMap-Minecraft/BlueMap/releases).  
 Read the [installation instructions](https://bluemap.bluecolored.de/wiki/getting-started/Installation.html) to get started!
 
+### One-shot static export
+
+The standalone CLI can render a save directly into a server-independent static website:
+
+```shell
+java -jar bluemap-cli.jar export --world ./world --output ./site --minecraft-version 1.21.11 --target github-pages
+```
+
+The command discovers dimensions automatically. The result can be served by any static file host; live players and
+automatic world updates are intentionally disabled. Use `export --help` for dimension filters, resource-pack config,
+Cloudflare Pages output checks, and safe replacement of an existing output directory.
+
 Here you can see how many servers are using BlueMap:
 
 [![BlueMap Graph](https://metrics.bluecolored.de/bluemap/graph.php?1)](https://metrics.bluecolored.de/)

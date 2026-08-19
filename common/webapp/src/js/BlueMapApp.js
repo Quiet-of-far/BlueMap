@@ -80,6 +80,7 @@ export class BlueMapApp {
          *      scripts: string[],
          *      styles: string[]
          *      clientDecompression: boolean,
+         *      staticExport: boolean,
          *  }}
          **/
         this.settings = null;
@@ -366,6 +367,7 @@ export class BlueMapApp {
                 scripts: [],
                 styles: [],
                 clientDecompression: false,
+                staticExport: false,
                 ...loaded
             };
         }
@@ -416,6 +418,7 @@ export class BlueMapApp {
 
         const map = this.mapViewer.map;
         if (!map) return;
+        if (this.settings.staticExport) return;
 
         this.mapEventSource = new EventSource(map.data.liveDataRoot + "/live/sse");
         this.mapEventSource.addEventListener("error", () => {
@@ -468,7 +471,7 @@ export class BlueMapApp {
         this.playerMarkerManager.setAutoUpdateInterval(0);
         return this.playerMarkerManager.update()
             .then(() => {
-                this.playerMarkerManager.setAutoUpdateInterval(1000);
+                if (!this.settings.staticExport) this.playerMarkerManager.setAutoUpdateInterval(1000);
             })
             .catch(e => {
                 alert(this.events, e, "warning");
@@ -486,7 +489,7 @@ export class BlueMapApp {
         this.markerFileManager = new NormalMarkerManager(this.mapViewer.markers, map.data.liveDataRoot + "/live/markers.json", this.events, true);
         return this.markerFileManager.update()
             .then(() => {
-                this.markerFileManager.setAutoUpdateInterval(1000 * 10);
+                if (!this.settings.staticExport) this.markerFileManager.setAutoUpdateInterval(1000 * 10);
             })
             .catch(e => {
                 alert(this.events, e, "warning");
