@@ -18,7 +18,7 @@ export default defineConfig({
         __INTLIFY_PROD_DEVTOOLS__: false,
     },
     build: {
-        sourcemap: true
+        sourcemap: false
     },
     server: {
         proxy: {

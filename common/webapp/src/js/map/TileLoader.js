@@ -39,9 +39,9 @@ export class TileLoader {
      * }}
      * @param loadBlocker {function: Promise}
      * @param revalidatedUrls {Set<string> | undefined}
-     * @param clientDecompression {boolean}
+     * @param dataCompression {"none"|"gzip"|"brotli"}
      */
-    constructor(tilePath, material, tileSettings, loadBlocker = () => Promise.resolve(), revalidatedUrls, clientDecompression) {
+    constructor(tilePath, material, tileSettings, loadBlocker = () => Promise.resolve(), revalidatedUrls, dataCompression = "none") {
         Object.defineProperty( this, 'isTileLoader', { value: true } );
 
         this.tilePath = tilePath;
@@ -55,17 +55,16 @@ export class TileLoader {
         this.fileLoader = new RevalidatingFileLoader();
         this.fileLoader.setResponseType('arraybuffer');
         this.fileLoader.setRevalidatedUrls(this.revalidatedUrls);
-        this.fileLoader.setClientDecompression(clientDecompression);
-        this.clientDecompression = clientDecompression;
+        this.fileLoader.setDataCompression(dataCompression);
+        this.dataCompression = dataCompression;
 
         this.bufferGeometryLoader = new PRBMLoader();
     }
 
     load = (tileX, tileZ, cancelCheck = () => false, force = false) => {
         let tileUrl = this.tilePath + pathFromCoords(tileX, tileZ) + '.prbm';
-        if (this.clientDecompression) {
-            tileUrl += '.gz';
-        }
+        if (this.dataCompression === "gzip") tileUrl += '.gz';
+        if (this.dataCompression === "brotli") tileUrl += '.br';
 
         return new Promise((resolve, reject) => {
             if (force) this.revalidatedUrls?.delete(tileUrl);

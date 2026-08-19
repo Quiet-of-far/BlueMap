@@ -25,6 +25,7 @@
 package de.bluecolored.bluemap.core.map;
 
 import de.bluecolored.bluemap.core.resources.pack.resourcepack.texture.Texture;
+import de.bluecolored.bluemap.core.resources.pack.ResourcePool;
 import de.bluecolored.bluemap.core.util.Key;
 import org.junit.jupiter.api.Test;
 
@@ -51,5 +52,22 @@ class TextureGalleryTest {
         TextureGallery restored = TextureGallery.readTexturesFile(new ByteArrayInputStream(output.toByteArray()));
         assertFalse(restored.isDirty());
         assertEquals(gallery.get(key), restored.get(key));
+    }
+
+    @Test
+    void registersResourcePackTexturesOnlyWhenReferenced() throws Exception {
+        ResourcePool<Texture> textures = new ResourcePool<>();
+        Key unused = Key.bluemap("unused-test");
+        Texture unusedTexture = Texture.from(unused, new BufferedImage(2, 2, BufferedImage.TYPE_INT_ARGB));
+        textures.put(unused, unusedTexture);
+
+        TextureGallery gallery = new TextureGallery();
+        gallery.setSource(textures);
+        int missing = gallery.get(Key.bluemap("not-present"));
+        int referenced = gallery.get(unused);
+
+        assertEquals(0, missing);
+        assertNotEquals(missing, referenced);
+        assertEquals(referenced, gallery.get(unused));
     }
 }

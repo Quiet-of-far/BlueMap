@@ -49,9 +49,9 @@ export class Map {
 	 * @param liveDataRoot {string}
 	 * @param loadBlocker {function: Promise<void>}
 	 * @param events {EventTarget}
-	 * @param clientDecompression {boolean}
+	 * @param dataCompression {"none"|"gzip"|"brotli"}
 	 */
-	constructor(id, mapDataRoot, liveDataRoot, loadBlocker, events = null, clientDecompression) {
+	constructor(id, mapDataRoot, liveDataRoot, loadBlocker, events = null, dataCompression = "none") {
 		Object.defineProperty( this, 'isMap', { value: true } );
 
 		this.loadBlocker = loadBlocker;
@@ -63,7 +63,7 @@ export class Map {
 			mapDataRoot: mapDataRoot,
 			liveDataRoot: liveDataRoot,
 			settingsUrl: mapDataRoot + "/settings.json",
-			texturesUrl: mapDataRoot + (clientDecompression ? "/textures.json.gz" : "/textures.json"),
+			texturesUrl: mapDataRoot + "/textures.json" + compressionSuffix(dataCompression),
 			name: id,
 			startPos: {x: 0, z: 0},
 			skyColor: new Color(),
@@ -84,7 +84,7 @@ export class Map {
 			flatView: false,
 			freeFlightView: false,
 			views: ["perspective", "flat", "free"],
-			clientDecompression: clientDecompression
+			dataCompression: dataCompression
 		});
 
 		this.raycaster = new Raycaster();
@@ -136,7 +136,7 @@ export class Map {
 									this.data.hires,
 									this.loadBlocker,
 									revalidatedUrls,
-									this.data.clientDecompression
+									this.data.dataCompression
 								), this.onTileLoad("hires"), this.onTileUnload("hires"), this.events);
 								this.hiresTileManager.scene.matrixWorldAutoUpdate = false;
 
@@ -288,7 +288,7 @@ export class Map {
 			let loader = new RevalidatingFileLoader();
 			loader.setRevalidatedUrls(revalidatedUrls);
 			loader.setResponseType("json");
-			loader.setClientDecompression(this.data.clientDecompression);
+			loader.setDataCompression(this.data.dataCompression);
 			loader.load(this.data.texturesUrl,
 				resolve,
 				() => {},
@@ -505,4 +505,10 @@ export class Map {
 		return !!(this.hiresMaterial && this.lowresMaterial);
 	}
 
+}
+
+function compressionSuffix(compression) {
+	if (compression === "gzip") return ".gz";
+	if (compression === "brotli") return ".br";
+	return "";
 }

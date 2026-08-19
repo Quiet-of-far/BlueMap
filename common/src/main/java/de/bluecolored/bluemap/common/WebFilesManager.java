@@ -144,6 +144,7 @@ public class WebFilesManager {
         private String liveDataRoot = "maps";
 
         private boolean clientDecompression = false;
+        private String dataCompression = null;
         private boolean staticExport = false;
 
         private Set<String> maps = new LinkedHashSet<>();
@@ -174,6 +175,7 @@ public class WebFilesManager {
             this.scripts.clear();
 
             this.clientDecompression = config.isClientDecompression();
+            this.dataCompression = config.getDataCompression();
             this.staticExport = config.isStaticExport();
 
             addFrom(config);

@@ -35,9 +35,12 @@ import de.bluecolored.bluemap.common.serverinterface.ServerWorld;
 import de.bluecolored.bluemap.core.logger.Logger;
 import de.bluecolored.bluemap.core.map.BmMap;
 import de.bluecolored.bluemap.core.resources.pack.datapack.DataPack;
+import de.bluecolored.bluemap.core.storage.compression.Compression;
 import de.bluecolored.bluemap.core.util.Key;
 
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 import java.nio.file.attribute.BasicFileAttributes;
@@ -45,6 +48,7 @@ import java.time.Instant;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
 import java.util.stream.Stream;
+import java.util.zip.GZIPOutputStream;
 
 public final class StaticExportService {
 
@@ -81,6 +85,9 @@ public final class StaticExportService {
             copyOptionalPacks(request.config(), packs);
             AddonLoader.INSTANCE.tryLoadAddons(packs);
 
+            BrotliCompression.register();
+            createBrotliStorageConfig(configRoot, staging.resolve("maps"));
+
             List<ServerWorld> worlds = discoverWorlds(world, request.dimensions());
             if (worlds.isEmpty()) throw new IOException("No dimensions with region data found in " + world);
 
@@ -95,7 +102,7 @@ public final class StaticExportService {
                     .defaultWebroot(staging)
                     .autoConfigWorlds(worlds)
                     .build();
-            configs.getWebappConfig().setClientDecompression(true);
+            configs.getWebappConfig().setDataCompression("brotli");
             configs.getWebappConfig().setStaticExport(true);
 
             BlueMapService blueMap = new BlueMapService(configs);
@@ -183,6 +190,11 @@ public final class StaticExportService {
         long files;
         long bytes;
         long largest;
+        long brotliBytes = 0;
+        long rawDataBytes = 0;
+        long gzipBaselineDataBytes = 0;
+        String largestFile = null;
+        Compression brotli = Objects.requireNonNull(Compression.REGISTRY.get(BrotliCompression.KEY));
         try (Stream<Path> stream = Files.walk(root)) {
             List<Path> regular = stream.filter(Files::isRegularFile).toList();
             files = regular.size();
@@ -191,7 +203,24 @@ public final class StaticExportService {
             for (Path path : regular) {
                 long size = Files.size(path);
                 bytes += size;
-                largest = Math.max(largest, size);
+                if (size > largest) {
+                    largest = size;
+                    largestFile = root.relativize(path).toString().replace('\\', '/');
+                }
+                if (path.toString().endsWith(".br")) {
+                    brotliBytes += size;
+                    byte[] raw;
+                    try (InputStream compressed = Files.newInputStream(path);
+                         InputStream decompressed = brotli.decompress(compressed)) {
+                        raw = decompressed.readAllBytes();
+                    }
+                    rawDataBytes += raw.length;
+                    ByteArrayOutputStream gzipBuffer = new ByteArrayOutputStream();
+                    try (GZIPOutputStream gzip = new GZIPOutputStream(gzipBuffer)) {
+                        gzip.write(raw);
+                    }
+                    gzipBaselineDataBytes += gzipBuffer.size();
+                }
             }
         }
         List<String> warnings = new ArrayList<>();
@@ -207,7 +236,21 @@ public final class StaticExportService {
         report.put("maps", maps);
         report.put("files", files);
         report.put("bytes", bytes);
+        report.put("dataSize", Map.of(
+                "rawBytes", rawDataBytes,
+                "gzipBaselineBytes", gzipBaselineDataBytes,
+                "brotliBytes", brotliBytes,
+                "brotliSavingsVsGzipBytes", gzipBaselineDataBytes - brotliBytes
+        ));
         report.put("largestFileBytes", largest);
+        report.put("largestFile", largestFile);
+        report.put("optimizations", List.of(
+                "brotli-quality-11",
+                "indexed-prbm",
+                "referenced-textures-only",
+                "no-source-maps",
+                "lazy-brotli-wasm-fallback"
+        ));
         report.put("warnings", warnings);
         Files.writeString(root.resolve("export-report.json"), new GsonBuilder().setPrettyPrinting().create().toJson(report));
     }
@@ -250,6 +293,20 @@ public final class StaticExportService {
                 else if (Files.isRegularFile(path)) Files.copy(path, destination, StandardCopyOption.REPLACE_EXISTING);
             }
         }
+    }
+
+    private static void createBrotliStorageConfig(Path configRoot, Path mapRoot) throws IOException {
+        Path storages = configRoot.resolve("storages");
+        Files.createDirectories(storages);
+        String escapedRoot = mapRoot.toAbsolutePath().normalize().toString()
+                .replace("\\", "\\\\")
+                .replace("\"", "\\\"");
+        Files.writeString(storages.resolve("file.conf"), """
+                storage-type: file
+                root: "%s"
+                compression: "%s"
+                atomic: true
+                """.formatted(escapedRoot, BrotliCompression.KEY.getFormatted()), StandardCharsets.UTF_8);
     }
 
     private static void deleteTree(Path root) throws IOException {

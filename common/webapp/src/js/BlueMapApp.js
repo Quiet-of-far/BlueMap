@@ -319,7 +319,8 @@ export class BlueMapApp {
         // create maps
         if (settings.maps !== undefined){
             let loadingPromises = settings.maps.map(mapId => {
-                let map = new BlueMapMap(mapId, settings.mapDataRoot + "/" + mapId, settings.liveDataRoot + "/" + mapId, this.loadBlocker, this.mapViewer.events, this.settings.clientDecompression);
+                const dataCompression = settings.dataCompression ?? (settings.clientDecompression ? "gzip" : "none");
+                let map = new BlueMapMap(mapId, settings.mapDataRoot + "/" + mapId, settings.liveDataRoot + "/" + mapId, this.loadBlocker, this.mapViewer.events, dataCompression);
                 maps.push(map);
 
                 return map.loadSettings(this.mapViewer.revalidatedUrls)
@@ -367,6 +368,7 @@ export class BlueMapApp {
                 scripts: [],
                 styles: [],
                 clientDecompression: false,
+                dataCompression: null,
                 staticExport: false,
                 ...loaded
             };

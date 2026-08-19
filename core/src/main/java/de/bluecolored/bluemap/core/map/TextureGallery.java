@@ -46,6 +46,7 @@ public class TextureGallery {
             .create();
 
     private final Map<Key, TextureMapping> textureMappings;
+    private volatile @Nullable ResourcePool<Texture> textureSource;
     private int nextId;
     private volatile boolean dirty;
 
@@ -61,10 +62,26 @@ public class TextureGallery {
         this.dirty = true;
     }
 
-    public int get(@Nullable Key textureResourcePath) {
+    public synchronized int get(@Nullable Key textureResourcePath) {
         if (textureResourcePath == null) textureResourcePath = ResourcePack.MISSING_TEXTURE;
         TextureMapping mapping = textureMappings.get(textureResourcePath);
+        if (mapping == null && textureSource != null) {
+            Texture texture = textureSource.get(textureResourcePath);
+            if (texture != null) {
+                put(textureResourcePath, texture);
+                mapping = textureMappings.get(textureResourcePath);
+            }
+        }
         return mapping != null ? mapping.getId() : 0;
+    }
+
+    /**
+     * Makes resource-pack textures available without assigning ids until a renderer actually references them.
+     */
+    public synchronized void setSource(ResourcePool<Texture> texturePool) {
+        this.textureSource = texturePool;
+        Texture missing = texturePool.get(ResourcePack.MISSING_TEXTURE);
+        put(ResourcePack.MISSING_TEXTURE, missing == null ? ResourcePack.MISSING_TEXTURE.getResource() : missing);
     }
 
     public synchronized void put(Key key, Texture texture) {

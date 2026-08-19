@@ -1,0 +1,11 @@
+BlueMap web application third-party notices
+
+brotli-wasm 3.0.1
+Copyright Tim Perry and contributors
+Licensed under the Apache License, Version 2.0.
+Source: https://github.com/httptoolkit/brotli-wasm
+License: https://www.apache.org/licenses/LICENSE-2.0
+
+The brotli-wasm module is emitted as a separate, lazily loaded JavaScript and
+WebAssembly chunk and is used only when the browser does not provide native
+Brotli decompression.

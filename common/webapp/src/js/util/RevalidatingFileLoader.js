@@ -56,12 +56,12 @@ export class RevalidatingFileLoader extends Loader {
         this.responseType = "";
 
         /**
-         * Whether client-side decompression is required.
+         * Compression used by the requested file.
          * 
-         * @type {boolean}
-         * @default false;
+         * @type {"none"|"gzip"|"brotli"}
+         * @default "none";
          */
-        this.clientDecompression = false;
+        this.dataCompression = "none";
 
         /**
          * Used for aborting requests.
@@ -255,13 +255,7 @@ export class RevalidatingFileLoader extends Loader {
                 }
             })
             .then(async (response) => {
-                if (this.clientDecompression) {
-                    const ds = new DecompressionStream("gzip");
-                    const decompressedStream = (await response.blob()).stream().pipeThrough(ds);
-                    const decompressedResponse = new Response(decompressedStream);
-                    return decompressedResponse;
-                }
-                return response;
+                return decompressResponse(response, this.dataCompression);
             })
             .then((response) => {
                 switch (responseType) {
@@ -367,7 +361,17 @@ export class RevalidatingFileLoader extends Loader {
      * @returns {FileLoader} A reference to this file loader.
      */
     setClientDecompression(value) {
-        this.clientDecompression = value;
+        this.dataCompression = value ? "gzip" : "none";
+        return this;
+    }
+
+    /**
+     * Sets the compression format used by the requested file.
+     * @param {"none"|"gzip"|"brotli"} value
+     * @returns {FileLoader} A reference to this file loader.
+     */
+    setDataCompression(value) {
+        this.dataCompression = value ?? "none";
         return this;
     }
 
@@ -382,4 +386,28 @@ export class RevalidatingFileLoader extends Loader {
 
         return this;
     }
+}
+
+async function decompressResponse(response, compression) {
+    if (compression === "none") return response;
+
+    if (compression === "gzip") {
+        const stream = (await response.blob()).stream().pipeThrough(new DecompressionStream("gzip"));
+        return new Response(stream);
+    }
+
+    if (compression === "brotli") {
+        const blob = await response.blob();
+        try {
+            const stream = blob.stream().pipeThrough(new DecompressionStream("brotli"));
+            return new Response(stream);
+        } catch (unsupported) {
+            const module = await import("brotli-wasm");
+            const brotli = await module.default;
+            const compressed = new Uint8Array(await blob.arrayBuffer());
+            return new Response(brotli.decompress(compressed));
+        }
+    }
+
+    throw new Error(`Unsupported data compression: ${compression}`);
 }

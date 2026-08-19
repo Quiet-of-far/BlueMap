@@ -31,12 +31,16 @@ import java.io.Closeable;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 
 @SuppressWarnings("unused")
 public class PRBMWriter implements Closeable {
 
     private static final int FORMAT_VERSION = 1;
-    private static final int HEADER_BITS = 0b0_0_0_00111; // indexed (no) _ indices-type (-) _ endianness (little) _ attribute-nr (7)
+    private static final int HEADER_BITS = 0b0_0_0_00111; // indexed _ indices-type _ endianness (little) _ attribute-nr (7)
 
     private static final int ATTRIBUTE_TYPE_FLOAT = 0;
     private static final int ATTRIBUTE_TYPE_INTEGER = 1 << 7;
@@ -64,18 +68,31 @@ public class PRBMWriter implements Closeable {
     }
 
     public void write(ArrayTileModel model) throws IOException {
-        out.write(FORMAT_VERSION); // version - 1 byte
-        out.write(HEADER_BITS); // format info - 1 byte
-        write3byteValue(model.size * 3); // number of values - 3 bytes
-        write3byteValue(0); // number of indices (0 for non-indexed) - 3 bytes
+        IndexData indexData = buildIndex(model);
+        int valueCount = indexData == null ? model.size * 3 : indexData.vertices.size();
+        int indexCount = indexData == null ? 0 : indexData.indices.length;
+        boolean wideIndices = indexData != null && valueCount > 0xFFFF;
 
-        writePositionArray(model);
-        writeNormalArray(model);
-        writeColorArray(model);
-        writeUvArray(model);
-        writeAoArray(model);
-        writeBlocklightArray(model);
-        writeSunlightArray(model);
+        out.write(FORMAT_VERSION); // version - 1 byte
+        out.write(HEADER_BITS | (indexData == null ? 0 : 0x80) | (wideIndices ? 0x40 : 0));
+        write3byteValue(valueCount);
+        write3byteValue(indexCount);
+
+        writePositionArray(model, indexData);
+        writeNormalArray(model, indexData);
+        writeColorArray(model, indexData);
+        writeUvArray(model, indexData);
+        writeAoArray(model, indexData);
+        writeBlocklightArray(model, indexData);
+        writeSunlightArray(model, indexData);
+
+        if (indexData != null) {
+            writePadding();
+            for (int index : indexData.indices) {
+                if (wideIndices) write4byteValue(index);
+                else write2byteValue(index);
+            }
+        }
 
         writeMaterialGroups(model);
     }
@@ -85,7 +102,7 @@ public class PRBMWriter implements Closeable {
         out.close();
     }
 
-    private void writePositionArray(ArrayTileModel model) throws IOException {
+    private void writePositionArray(ArrayTileModel model, IndexData indexData) throws IOException {
         float[] position = model.position;
 
         writeString("position");
@@ -98,13 +115,19 @@ public class PRBMWriter implements Closeable {
 
         writePadding();
 
-        int posSize = model.size * ArrayTileModel.FI_POSITION;
-        for (int i = 0; i < posSize; i++) {
-            writeFloat(position[i]);
+        if (indexData != null) {
+            for (Vertex vertex : indexData.vertices) {
+                writeFloat(Float.intBitsToFloat(vertex.px));
+                writeFloat(Float.intBitsToFloat(vertex.py));
+                writeFloat(Float.intBitsToFloat(vertex.pz));
+            }
+        } else {
+            int posSize = model.size * ArrayTileModel.FI_POSITION;
+            for (int i = 0; i < posSize; i++) writeFloat(position[i]);
         }
     }
 
-    private void writeNormalArray(ArrayTileModel model) throws IOException {
+    private void writeNormalArray(ArrayTileModel model, IndexData indexData) throws IOException {
         VectorM3f normal = new VectorM3f(0, 0, 0);
         float[] position = model.position;
 
@@ -117,6 +140,15 @@ public class PRBMWriter implements Closeable {
         );
 
         writePadding();
+
+        if (indexData != null) {
+            for (Vertex vertex : indexData.vertices) {
+                out.write(vertex.nx);
+                out.write(vertex.ny);
+                out.write(vertex.nz);
+            }
+            return;
+        }
 
         int pi, i, j;
         for (i = 0; i < model.size; i++) {
@@ -136,7 +168,7 @@ public class PRBMWriter implements Closeable {
         }
     }
 
-    private void writeColorArray(ArrayTileModel model) throws IOException {
+    private void writeColorArray(ArrayTileModel model, IndexData indexData) throws IOException {
         float[] color = model.color;
 
         writeString("color");
@@ -149,6 +181,15 @@ public class PRBMWriter implements Closeable {
 
         writePadding();
 
+        if (indexData != null) {
+            for (Vertex vertex : indexData.vertices) {
+                out.write(vertex.r);
+                out.write(vertex.g);
+                out.write(vertex.b);
+            }
+            return;
+        }
+
         int colorSize = model.size * ArrayTileModel.FI_COLOR, i, j;
         for (i = 0; i < colorSize; i += 3) {
             for (j = 0; j < 3; j++) {
@@ -159,7 +200,7 @@ public class PRBMWriter implements Closeable {
         }
     }
 
-    private void writeUvArray(ArrayTileModel model) throws IOException {
+    private void writeUvArray(ArrayTileModel model, IndexData indexData) throws IOException {
         float[] uv = model.uv;
 
         writeString("uv");
@@ -172,13 +213,18 @@ public class PRBMWriter implements Closeable {
 
         writePadding();
 
-        int uvSize = model.size * ArrayTileModel.FI_UV;
-        for (int i = 0; i < uvSize; i++) {
-            writeFloat(uv[i]);
+        if (indexData != null) {
+            for (Vertex vertex : indexData.vertices) {
+                writeFloat(Float.intBitsToFloat(vertex.u));
+                writeFloat(Float.intBitsToFloat(vertex.v));
+            }
+        } else {
+            int uvSize = model.size * ArrayTileModel.FI_UV;
+            for (int i = 0; i < uvSize; i++) writeFloat(uv[i]);
         }
     }
 
-    private void writeAoArray(ArrayTileModel model) throws IOException {
+    private void writeAoArray(ArrayTileModel model, IndexData indexData) throws IOException {
         float[] ao = model.ao;
 
         writeString("ao");
@@ -191,13 +237,15 @@ public class PRBMWriter implements Closeable {
 
         writePadding();
 
-        int uvSize = model.size * ArrayTileModel.FI_AO;
-        for (int i = 0; i < uvSize; i++) {
-            writeNormalizedUnsignedByteValue(ao[i]);
+        if (indexData != null) {
+            for (Vertex vertex : indexData.vertices) out.write(vertex.ao);
+        } else {
+            int uvSize = model.size * ArrayTileModel.FI_AO;
+            for (int i = 0; i < uvSize; i++) writeNormalizedUnsignedByteValue(ao[i]);
         }
     }
 
-    private void writeBlocklightArray(ArrayTileModel model) throws IOException {
+    private void writeBlocklightArray(ArrayTileModel model, IndexData indexData) throws IOException {
         byte[] blocklight = model.blocklight;
 
         writeString("blocklight");
@@ -210,15 +258,19 @@ public class PRBMWriter implements Closeable {
 
         writePadding();
 
-        int blSize = model.size * ArrayTileModel.FI_BLOCKLIGHT;
-        for (int i = 0; i < blSize; i++) {
-            out.write(blocklight[i]);
-            out.write(blocklight[i]);
-            out.write(blocklight[i]);
+        if (indexData != null) {
+            for (Vertex vertex : indexData.vertices) out.write(vertex.blocklight);
+        } else {
+            int blSize = model.size * ArrayTileModel.FI_BLOCKLIGHT;
+            for (int i = 0; i < blSize; i++) {
+                out.write(blocklight[i]);
+                out.write(blocklight[i]);
+                out.write(blocklight[i]);
+            }
         }
     }
 
-    private void writeSunlightArray(ArrayTileModel model) throws IOException {
+    private void writeSunlightArray(ArrayTileModel model, IndexData indexData) throws IOException {
         byte[] sunlight = model.sunlight;
 
         writeString("sunlight");
@@ -231,13 +283,90 @@ public class PRBMWriter implements Closeable {
 
         writePadding();
 
-        int slSize = model.size * ArrayTileModel.FI_SUNLIGHT;
-        for (int i = 0; i < slSize; i++) {
-            out.write(sunlight[i]);
-            out.write(sunlight[i]);
-            out.write(sunlight[i]);
+        if (indexData != null) {
+            for (Vertex vertex : indexData.vertices) out.write(vertex.sunlight);
+        } else {
+            int slSize = model.size * ArrayTileModel.FI_SUNLIGHT;
+            for (int i = 0; i < slSize; i++) {
+                out.write(sunlight[i]);
+                out.write(sunlight[i]);
+                out.write(sunlight[i]);
+            }
         }
     }
+
+    private IndexData buildIndex(ArrayTileModel model) {
+        int valueCount = model.size * 3;
+        if (valueCount == 0) return null;
+
+        Map<Vertex, Integer> unique = new HashMap<>();
+        List<Vertex> vertices = new ArrayList<>();
+        int[] indices = new int[valueCount];
+        VectorM3f normal = new VectorM3f(0, 0, 0);
+
+        for (int face = 0; face < model.size; face++) {
+            int pi = face * ArrayTileModel.FI_POSITION;
+            calculateSurfaceNormal(
+                    model.position[pi], model.position[pi + 1], model.position[pi + 2],
+                    model.position[pi + 3], model.position[pi + 4], model.position[pi + 5],
+                    model.position[pi + 6], model.position[pi + 7], model.position[pi + 8],
+                    normal
+            );
+            int ci = face * ArrayTileModel.FI_COLOR;
+            int ui = face * ArrayTileModel.FI_UV;
+            int ai = face * ArrayTileModel.FI_AO;
+            int colorR = normalizedUnsignedByte(model.color[ci]);
+            int colorG = normalizedUnsignedByte(model.color[ci + 1]);
+            int colorB = normalizedUnsignedByte(model.color[ci + 2]);
+            int normalX = normalizedSignedByte(normal.x);
+            int normalY = normalizedSignedByte(normal.y);
+            int normalZ = normalizedSignedByte(normal.z);
+
+            for (int point = 0; point < 3; point++) {
+                int positionOffset = pi + point * 3;
+                int uvOffset = ui + point * 2;
+                Vertex vertex = new Vertex(
+                        Float.floatToIntBits(model.position[positionOffset]),
+                        Float.floatToIntBits(model.position[positionOffset + 1]),
+                        Float.floatToIntBits(model.position[positionOffset + 2]),
+                        normalX, normalY, normalZ,
+                        colorR, colorG, colorB,
+                        Float.floatToIntBits(model.uv[uvOffset]),
+                        Float.floatToIntBits(model.uv[uvOffset + 1]),
+                        normalizedUnsignedByte(model.ao[ai + point]),
+                        model.blocklight[face] & 0xFF,
+                        model.sunlight[face] & 0xFF
+                );
+                Integer index = unique.get(vertex);
+                if (index == null) {
+                    index = vertices.size();
+                    unique.put(vertex, index);
+                    vertices.add(vertex);
+                }
+                indices[face * 3 + point] = index;
+            }
+        }
+
+        int indexBytes = vertices.size() > 0xFFFF ? 4 : 2;
+        int bytesPerVertex = 29;
+        if ((long) vertices.size() * bytesPerVertex + (long) indices.length * indexBytes >= (long) valueCount * bytesPerVertex)
+            return null;
+        return new IndexData(vertices, indices);
+    }
+
+    private static int normalizedSignedByte(float value) {
+        return (byte) (value * 0x80 - 0.5) & 0xFF;
+    }
+
+    private static int normalizedUnsignedByte(float value) {
+        return (int) (value * 0xFF) & 0xFF;
+    }
+
+    private record IndexData(List<Vertex> vertices, int[] indices) {}
+
+    private record Vertex(int px, int py, int pz, int nx, int ny, int nz,
+                          int r, int g, int b, int u, int v, int ao,
+                          int blocklight, int sunlight) {}
 
     private void writeMaterialGroups(ArrayTileModel model) throws IOException {
 

@@ -67,6 +67,7 @@ public class WebappConfig {
     private String liveDataRoot = "maps";
 
     private boolean clientDecompression = false;
+    @Setter private String dataCompression = null;
     @Setter private boolean staticExport = false;
 
     private LinkedHashSet<String> scripts = new LinkedHashSet<>();
