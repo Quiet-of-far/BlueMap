@@ -61,11 +61,18 @@ public class ItemDisplayRenderer implements EntityRenderer {
             renderMap(item, block, model);
         } else if (item != null && item.getId() != null) {
             ResourcePath<Model> itemModel = new ResourcePath<>(item.getId().getNamespace(), "item/" + item.getId().getValue());
-            if (resourcePack.getModels().get(itemModel) != null)
+            if (resourcePack.getModels().get(itemModel) != null) {
                 renderer.render(entity, block, new Part(itemModel), model);
+                // Resource models use block coordinates (0..1), while the item
+                // renderer and display transformations use a centered origin.
+                model.translate(-0.5f, -0.5f, -0.5f);
+            }
         }
         model.initialize(start);
         applyDisplayContext(display.getItemDisplay(), model);
+        // Vanilla applies this correction outside the selected item-display
+        // context (since 23w16a).
+        model.rotate(180f, 0f, 1f, 0f);
         display.applyTransformation(model);
     }
 

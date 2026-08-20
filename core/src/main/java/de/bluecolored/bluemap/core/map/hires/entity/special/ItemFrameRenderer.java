@@ -48,6 +48,7 @@ public class ItemFrameRenderer implements EntityRenderer {
     @Override
     public void render(Entity entity, BlockNeighborhood block, Part ignored, TileModelView model) {
         if (!(entity instanceof ItemFrameEntity frame)) return;
+        int modelStart = model.getStart();
         int sky = block.getSunLightLevel();
         int light = Key.minecraft("glow_item_frame").equals(frame.getId()) ? 15 : block.getBlockLightLevel();
         int wood = textureGallery.get(Key.minecraft("block/oak_planks"));
@@ -67,11 +68,16 @@ public class ItemFrameRenderer implements EntityRenderer {
                     int material = SpecialEntityRenderUtil.registerTexture(textureGallery, "map", image);
                     TileModelView mapModel = new TileModelView(model.getTileModel());
                     SpecialEntityRenderUtil.addDoubleSidedQuad(mapModel, material,
-                            -0.375f,-0.375f,0.375f,0.375f,-0.07f,sky,light);
-                    mapModel.rotate(45f * frame.getItemRotation(), 0f, 0f, 1f);
+                            -0.499f,-0.499f,0.499f,0.499f,-1.01f / 16f,sky,light);
+                    mapModel.rotate(mapRotationDegrees(frame.getItemRotation()), 0f, 0f, 1f);
                 }
             } catch (Exception ignoredException) {}
         }
+
+        // The map uses a child view so its in-plane rotation does not rotate the
+        // wooden frame. Refresh this view before applying the entity facing;
+        // otherwise the newly appended map faces are left in the XY plane.
+        model.initialize(modelStart);
         orient(model, frame.getFacing());
     }
 
@@ -84,5 +90,10 @@ public class ItemFrameRenderer implements EntityRenderer {
             case 5 -> model.rotate(-90f, 0f, 1f, 0f);
             default -> { }
         }
+    }
+
+    static float mapRotationDegrees(byte rotation) {
+        // Filled maps are the one item-frame item that rotates in quarter turns.
+        return 90f * (Byte.toUnsignedInt(rotation) % 4);
     }
 }

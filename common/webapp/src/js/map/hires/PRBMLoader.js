@@ -29,6 +29,7 @@
 
 import {
     DefaultLoadingManager,
+    FileLoader,
     BufferGeometry,
     BufferAttribute,
     FloatType
@@ -217,6 +218,7 @@ function decodePrwm( buffer, offset ) {
             indicesNumber,
             bigEndian
         );
+        pos += indicesNumber * ( indicesType === 1 ? Uint32Array.BYTES_PER_ELEMENT : Uint16Array.BYTES_PER_ELEMENT );
     }
 
     // read groups

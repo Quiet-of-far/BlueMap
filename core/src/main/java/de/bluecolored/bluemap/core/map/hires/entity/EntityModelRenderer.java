@@ -33,6 +33,7 @@ import de.bluecolored.bluemap.core.resources.pack.resourcepack.entitystate.Entit
 import de.bluecolored.bluemap.core.resources.pack.resourcepack.entitystate.Part;
 import de.bluecolored.bluemap.core.util.Caches;
 import de.bluecolored.bluemap.core.world.Entity;
+import de.bluecolored.bluemap.core.world.mca.entity.DisplayEntity;
 import de.bluecolored.bluemap.core.world.mca.entity.ItemFrameEntity;
 import de.bluecolored.bluemap.core.world.mca.entity.PaintingEntity;
 import de.bluecolored.bluemap.core.world.block.BlockNeighborhood;
@@ -65,8 +66,12 @@ public class EntityModelRenderer {
 
         tileModel.initialize(modelStart);
 
-        // apply entity rotation
-        if (!(entity instanceof ItemFrameEntity) && !(entity instanceof PaintingEntity))
+        // Display entities use their yaw/pitch directly as a billboard
+        // orientation. Their renderer does not have the 180-degree model
+        // correction used by ordinary entity models.
+        if (entity instanceof DisplayEntity)
+            tileModel.rotateYXZ(entity.getRotation().getY(), -entity.getRotation().getX(), 0f);
+        else if (!(entity instanceof ItemFrameEntity) && !(entity instanceof PaintingEntity))
             tileModel.rotateYXZ(0f, 180f - entity.getRotation().getX(), 0f);
     }
 

@@ -35,7 +35,6 @@ import de.bluecolored.bluemap.core.world.block.BlockNeighborhood;
 import de.bluecolored.bluemap.core.world.mca.blockentity.BannerBlockEntity;
 import de.bluecolored.bluemap.core.world.mca.blockentity.SignBlockEntity;
 
-import java.awt.*;
 import java.awt.image.BufferedImage;
 import java.util.List;
 import java.util.Map;
@@ -86,10 +85,10 @@ final class BlockEntityOverlayRenderer {
         String blockName = block.getBlockState().getId().getValue();
         boolean wall = blockName.contains("wall_");
         boolean hanging = blockName.contains("hanging_sign");
-        float minY = wall ? 4.4f / 16f : hanging ? 0.28f : 9.4f / 16f;
-        float maxY = wall ? 12.25f / 16f : hanging ? 0.78f : 17.25f / 16f;
-        float frontZ = wall ? 0.245f / 16f : 7.2f / 16f;
-        float backZ = wall ? 1.755f / 16f : 8.8f / 16f;
+        float minY = hanging ? 0.4f / 16f : wall ? 4.4f / 16f : 9.4f / 16f;
+        float maxY = hanging ? 9.6f / 16f : wall ? 12.25f / 16f : 17.25f / 16f;
+        float frontZ = hanging ? 6.95f / 16f : wall ? 0.245f / 16f : 7.2f / 16f;
+        float backZ = hanging ? 9.05f / 16f : wall ? 1.755f / 16f : 8.8f / 16f;
         int sky = block.getSunLightLevel(), light = block.getBlockLightLevel();
         try {
             SignBlockEntity.TextData front = sign.getFrontText();
@@ -112,30 +111,51 @@ final class BlockEntityOverlayRenderer {
     private BufferedImage signTexture(SignBlockEntity.TextData data) {
         int rgb = dyeColor(data.getColor());
         int foreground = 0xff000000 | rgb;
-        return SpecialEntityRenderUtil.renderText(data.getMessages(), 120, foreground, 0x00000000,
+        return SpecialEntityRenderUtil.renderSignText(data.getMessages(), foreground, 0x00000000,
                 data.isHasGlowingText(), 0);
     }
 
     private void renderBanner(BlockNeighborhood block, BannerBlockEntity banner, TileModelView model) {
         try {
             String blockName = block.getBlockState().getId().getValue();
-            String baseName = blockName.substring(0, blockName.indexOf("_banner"));
-            BufferedImage image = new BufferedImage(64, 128, BufferedImage.TYPE_INT_ARGB);
-            Graphics2D graphics = image.createGraphics();
-            graphics.setColor(new Color(0xff000000 | dyeColor(baseName), true));
-            graphics.fillRect(0, 0, image.getWidth(), image.getHeight());
-            graphics.dispose();
+            String baseName = bannerBaseName(blockName);
+            BufferedImage image = createBannerTexture(dyeColor(baseName));
             for (BannerBlockEntity.Pattern pattern : banner.getPatterns())
                 applyPattern(image, pattern);
 
+            image = image.getSubimage(1, 1, 21, 40);
             int material = SpecialEntityRenderUtil.registerTexture(textureGallery, "banner", image);
             boolean wall = blockName.contains("wall_banner");
             float minY = wall ? -14.5f / 16f : 1.5f / 16f;
             float maxY = wall ? 13.3f / 16f : 29.3f / 16f;
-            float z = wall ? 14.45f / 16f : 6.95f / 16f;
-            SpecialEntityRenderUtil.addDoubleSidedQuad(model, material, 1.25f/16f,minY,14.75f/16f,maxY,z,
-                    block.getSunLightLevel(), block.getBlockLightLevel());
+            float frontZ = (wall ? 14.45f : 6.95f) / 16f;
+            float backZ = (wall ? 15.05f : 7.55f) / 16f;
+            int sky = block.getSunLightLevel(), light = block.getBlockLightLevel();
+            SpecialEntityRenderUtil.addQuad(model, material, 1.25f/16f,minY,14.75f/16f,maxY,frontZ,
+                    sky, light, false);
+            SpecialEntityRenderUtil.addQuad(model, material, 1.25f/16f,minY,14.75f/16f,maxY,backZ,
+                    sky, light, true);
         } catch (Exception ignored) {}
+    }
+
+    private BufferedImage createBannerTexture(int color) throws Exception {
+        Texture baseTexture = resourcePack.getTextures().get(Key.minecraft("entity/banner_base"));
+        BufferedImage base = baseTexture == null ? null : baseTexture.getTextureImage();
+        BufferedImage image = new BufferedImage(64, 64, BufferedImage.TYPE_INT_ARGB);
+        for (int y = 0; y < image.getHeight(); y++) {
+            for (int x = 0; x < image.getWidth(); x++) {
+                int source = base == null ? 0xffffffff : base.getRGB(
+                        x * base.getWidth() / image.getWidth(), y * base.getHeight() / image.getHeight());
+                int alpha = source >>> 24;
+                int luminance = ((source >> 16) & 0xff) + ((source >> 8) & 0xff) + (source & 0xff);
+                luminance /= 3;
+                int r = ((color >> 16) & 0xff) * luminance / 255;
+                int g = ((color >> 8) & 0xff) * luminance / 255;
+                int b = (color & 0xff) * luminance / 255;
+                image.setRGB(x, y, alpha << 24 | r << 16 | g << 8 | b);
+            }
+        }
+        return image;
     }
 
     private void applyPattern(BufferedImage target, BannerBlockEntity.Pattern pattern) throws Exception {
@@ -182,5 +202,13 @@ final class BlockEntityOverlayRenderer {
     private static int dyeColor(String name) {
         for (int i = 0; i < DYE_NAMES.length; i++) if (DYE_NAMES[i].equals(name)) return DYE_COLORS[i];
         return DYE_COLORS[15];
+    }
+
+    static String bannerBaseName(String blockName) {
+        if (blockName.endsWith("_wall_banner"))
+            return blockName.substring(0, blockName.length() - "_wall_banner".length());
+        if (blockName.endsWith("_banner"))
+            return blockName.substring(0, blockName.length() - "_banner".length());
+        return blockName;
     }
 }

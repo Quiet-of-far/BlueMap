@@ -38,18 +38,24 @@ public class DisplayEntity extends MCAEntity {
     int glowColorOverride = -1;
 
     public void applyTransformation(TileModelView model) {
+        model.transform(createTransformationMatrix());
+    }
+
+    MatrixM4f createTransformationMatrix() {
         Transformation t = transformation == null ? new Transformation() : transformation;
         float[] translation = vector(t.translation, 0f, 0f, 0f);
         float[] scale = vector(t.scale, 1f, 1f, 1f);
         float[] left = quaternion(t.leftRotation);
         float[] right = quaternion(t.rightRotation);
 
-        MatrixM4f transform = new MatrixM4f()
-                .translate(translation[0], translation[1], translation[2])
-                .rotateByQuaternion(left[0], left[1], left[2], left[3])
+        // MatrixM4f composes new operations on the left. Minecraft's display
+        // decomposition is T * left-rotation * scale * right-rotation, so the
+        // operations have to be supplied in the opposite order here.
+        return new MatrixM4f()
+                .rotateByQuaternion(right[0], right[1], right[2], right[3])
                 .scale(scale[0], scale[1], scale[2])
-                .rotateByQuaternion(right[0], right[1], right[2], right[3]);
-        model.transform(transform);
+                .rotateByQuaternion(left[0], left[1], left[2], left[3])
+                .translate(translation[0], translation[1], translation[2]);
     }
 
     public int blockLight(int fallback) {

@@ -33,6 +33,7 @@ import de.bluecolored.bluemap.core.resources.pack.resourcepack.texture.Texture;
 import de.bluecolored.bluemap.core.util.Key;
 
 import java.awt.*;
+import java.awt.font.TextAttribute;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.nio.ByteBuffer;
@@ -40,6 +41,7 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 public final class SpecialEntityRenderUtil {
 
@@ -195,7 +197,7 @@ public final class SpecialEntityRenderUtil {
     }
 
     public static BufferedImage renderText(String text, int maxWidth, int foreground, int background, boolean shadow, int alignment) {
-        Font font = new Font(Font.MONOSPACED, Font.PLAIN, 16);
+        Font font = displayableFont(text, 16);
         BufferedImage measureImage = new BufferedImage(1, 1, BufferedImage.TYPE_INT_ARGB);
         FontMetrics metrics = measureImage.createGraphics().getFontMetrics(font);
         int widthLimit = Math.max(16, maxWidth);
@@ -222,6 +224,52 @@ public final class SpecialEntityRenderUtil {
         }
         graphics.dispose();
         return image;
+    }
+
+    public static BufferedImage renderSignText(List<?> components, int foreground, int background, boolean glowing, int alignment) {
+        List<String> lines = components.stream()
+                .limit(4)
+                .map(SpecialEntityRenderUtil::plainText)
+                .toList();
+        String allText = String.join("", lines);
+        Font font = displayableFont(allText, 10).deriveFont(Map.of(TextAttribute.KERNING, TextAttribute.KERNING_ON));
+        int width = 96, height = 48, lineHeight = 10;
+        BufferedImage image = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D graphics = image.createGraphics();
+        graphics.setComposite(AlphaComposite.Src);
+        graphics.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_OFF);
+        graphics.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_OFF);
+        graphics.setColor(new java.awt.Color(background, true));
+        graphics.fillRect(0, 0, width, height);
+        graphics.setFont(font);
+        FontMetrics metrics = graphics.getFontMetrics();
+        int top = (height - lineHeight * 4) / 2;
+        for (int i = 0; i < 4; i++) {
+            String line = i < lines.size() ? lines.get(i) : "";
+            int lineWidth = metrics.stringWidth(line);
+            int x = alignment < 0 ? 3 : alignment > 0 ? width - lineWidth - 3 : (width - lineWidth) / 2;
+            int y = top + i * lineHeight + metrics.getAscent();
+            if (glowing && !line.isEmpty()) {
+                graphics.setColor(new java.awt.Color(0xA0000000, true));
+                graphics.drawString(line, x - 1, y);
+                graphics.drawString(line, x + 1, y);
+                graphics.drawString(line, x, y - 1);
+                graphics.drawString(line, x, y + 1);
+            }
+            graphics.setColor(new java.awt.Color(foreground, true));
+            graphics.drawString(line, x, y);
+        }
+        graphics.dispose();
+        return image;
+    }
+
+    private static Font displayableFont(String text, int size) {
+        String[] candidates = {"Noto Sans CJK SC", "Microsoft YaHei", "PingFang SC", Font.SANS_SERIF};
+        for (String candidate : candidates) {
+            Font font = new Font(candidate, Font.PLAIN, size);
+            if (font.canDisplayUpTo(text) < 0) return font;
+        }
+        return new Font(Font.SANS_SERIF, Font.PLAIN, size);
     }
 
     private static List<String> wrap(String text, FontMetrics metrics, int maxWidth) {

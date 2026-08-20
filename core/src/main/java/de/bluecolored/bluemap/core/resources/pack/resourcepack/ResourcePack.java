@@ -137,7 +137,8 @@ public class ResourcePack extends Pack {
         for (Path root : roots) {
             if (Thread.interrupted()) throw new InterruptedException();
             Logger.global.logDebug("Loading textures from: " + root + " ...");
-            loadResourcePath(root, path -> getBlocksAtlas().load(path, textures, usedTextureKeys::contains));
+            loadResourcePath(root, path -> getBlocksAtlas().load(path, textures,
+                    key -> usedTextureKeys.contains(key) || isDynamicallyReferencedTexture(key)));
         }
 
         // bake
@@ -331,6 +332,11 @@ public class ResourcePack extends Pack {
             usedTextures.addAll(extension.collectUsedTextureKeys());
         }
         return usedTextures;
+    }
+
+    static boolean isDynamicallyReferencedTexture(Key key) {
+        String value = key.getValue();
+        return value.startsWith("entity/banner/") || value.startsWith("painting/");
     }
 
     private Atlas getBlocksAtlas() {
