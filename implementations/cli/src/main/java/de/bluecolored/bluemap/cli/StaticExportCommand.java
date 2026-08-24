@@ -61,6 +61,16 @@ final class StaticExportCommand {
             throw new ParseException("Unknown target: " + command.getOptionValue("target"));
         }
 
+        int threads = 0;
+        if (command.hasOption("threads")) {
+            try {
+                threads = Integer.parseInt(command.getOptionValue("threads"));
+            } catch (NumberFormatException exception) {
+                throw new ParseException("--threads must be a positive integer");
+            }
+            if (threads < 1) throw new ParseException("--threads must be a positive integer");
+        }
+
         new StaticExportService().export(new StaticExportService.Request(
                 Path.of(command.getOptionValue("world")),
                 Path.of(command.getOptionValue("output")),
@@ -68,6 +78,7 @@ final class StaticExportCommand {
                 command.hasOption("config") ? Path.of(command.getOptionValue("config")) : null,
                 dimensions,
                 target,
+                threads,
                 command.hasOption("force")
         ));
     }
@@ -84,6 +95,7 @@ final class StaticExportCommand {
         options.addOption(Option.builder().longOpt("config").hasArg().argName("config-dir").build());
         options.addOption(Option.builder().longOpt("dimensions").hasArg().argName("id,id,...").build());
         options.addOption(Option.builder().longOpt("target").hasArg().argName("generic|github-pages|cloudflare-pages").build());
+        options.addOption(Option.builder().longOpt("threads").hasArg().argName("n").build());
         options.addOption(Option.builder().longOpt("force").build());
         options.addOption(Option.builder("h").longOpt("help").build());
         return options;

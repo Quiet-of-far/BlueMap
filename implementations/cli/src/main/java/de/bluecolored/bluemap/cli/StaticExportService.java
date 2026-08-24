@@ -37,16 +37,18 @@ import de.bluecolored.bluemap.core.map.BmMap;
 import de.bluecolored.bluemap.core.resources.pack.datapack.DataPack;
 import de.bluecolored.bluemap.core.storage.compression.Compression;
 import de.bluecolored.bluemap.core.util.Key;
+import de.bluecolored.bluemap.core.util.stream.CountingOutputStream;
 
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 import java.nio.file.attribute.BasicFileAttributes;
 import java.time.Instant;
 import java.time.format.DateTimeFormatter;
 import java.util.*;
+import java.util.concurrent.*;
 import java.util.stream.Stream;
 import java.util.zip.GZIPOutputStream;
 
@@ -55,12 +57,19 @@ public final class StaticExportService {
     public enum Target { GENERIC, GITHUB_PAGES, CLOUDFLARE_PAGES }
 
     public record Request(Path world, Path output, String minecraftVersion, Path config,
-                          Set<Key> dimensions, Target target, boolean force) {}
+                          Set<Key> dimensions, Target target, int threads, boolean force) {
+        public Request(Path world, Path output, String minecraftVersion, Path config,
+                       Set<Key> dimensions, Target target, boolean force) {
+            this(world, output, minecraftVersion, config, dimensions, target, 0, force);
+        }
+    }
 
     public void export(Request request) throws Exception {
         Path world = request.world().toAbsolutePath().normalize();
         Path output = request.output().toAbsolutePath().normalize();
         validate(world, output, request.minecraftVersion());
+        int renderThreads = resolveThreadCount(request.threads());
+        Logger.global.logInfo("Static export will use " + renderThreads + " render threads.");
         if (Files.isDirectory(output) && !request.force()) {
             try (Stream<Path> files = Files.list(output)) {
                 if (files.findAny().isPresent())
@@ -86,7 +95,7 @@ public final class StaticExportService {
             AddonLoader.INSTANCE.tryLoadAddons(packs);
 
             BrotliCompression.register();
-            createExportCoreConfig(configRoot, work.resolve("data"));
+            createExportCoreConfig(configRoot, work.resolve("data"), renderThreads);
             createBrotliStorageConfig(configRoot, staging.resolve("maps"));
 
             List<ServerWorld> worlds = discoverWorlds(world, request.dimensions());
@@ -112,7 +121,7 @@ public final class StaticExportService {
             Map<String, BmMap> maps = blueMap.getOrLoadMaps(id -> true);
             renderAll(blueMap, maps);
             finalizeStaticFiles(staging, maps.keySet(), request.target());
-            writeReport(staging, request.target(), maps.keySet());
+            writeReport(staging, request.target(), maps.keySet(), renderThreads);
             publish(staging, output, request.force());
             published = true;
         } finally {
@@ -187,7 +196,7 @@ public final class StaticExportService {
         }
     }
 
-    private static void writeReport(Path root, Target target, Set<String> maps) throws IOException {
+    static void writeReport(Path root, Target target, Set<String> maps, int threads) throws IOException {
         long files;
         long bytes;
         long largest;
@@ -196,33 +205,45 @@ public final class StaticExportService {
         long gzipBaselineDataBytes = 0;
         String largestFile = null;
         Compression brotli = Objects.requireNonNull(Compression.REGISTRY.get(BrotliCompression.KEY));
+        List<Path> regular;
         try (Stream<Path> stream = Files.walk(root)) {
-            List<Path> regular = stream.filter(Files::isRegularFile).toList();
-            files = regular.size();
-            bytes = 0;
-            largest = 0;
-            for (Path path : regular) {
-                long size = Files.size(path);
-                bytes += size;
-                if (size > largest) {
-                    largest = size;
-                    largestFile = root.relativize(path).toString().replace('\\', '/');
-                }
-                if (path.toString().endsWith(".br")) {
-                    brotliBytes += size;
-                    byte[] raw;
-                    try (InputStream compressed = Files.newInputStream(path);
-                         InputStream decompressed = brotli.decompress(compressed)) {
-                        raw = decompressed.readAllBytes();
+            regular = stream.filter(Files::isRegularFile).toList();
+        }
+        files = regular.size();
+        bytes = 0;
+        largest = 0;
+        int reportThreads = Math.max(1, Math.min(threads, 8));
+        ThreadPoolExecutor executor = new ThreadPoolExecutor(
+                reportThreads, reportThreads, 0L, TimeUnit.MILLISECONDS,
+                new ArrayBlockingQueue<>(Math.max(2, reportThreads * 2)),
+                new ThreadPoolExecutor.CallerRunsPolicy()
+        );
+        List<Future<FileSizes>> futures = new ArrayList<>(regular.size());
+        try {
+            for (Path path : regular)
+                futures.add(executor.submit(() -> measureFile(root, path, brotli)));
+            for (Future<FileSizes> future : futures) {
+                try {
+                    FileSizes sizes = future.get();
+                    bytes += sizes.storedBytes();
+                    if (sizes.storedBytes() > largest) {
+                        largest = sizes.storedBytes();
+                        largestFile = sizes.relativePath();
                     }
-                    rawDataBytes += raw.length;
-                    ByteArrayOutputStream gzipBuffer = new ByteArrayOutputStream();
-                    try (GZIPOutputStream gzip = new GZIPOutputStream(gzipBuffer)) {
-                        gzip.write(raw);
-                    }
-                    gzipBaselineDataBytes += gzipBuffer.size();
+                    brotliBytes += sizes.brotliBytes();
+                    rawDataBytes += sizes.rawBytes();
+                    gzipBaselineDataBytes += sizes.gzipBytes();
+                } catch (ExecutionException exception) {
+                    Throwable cause = exception.getCause();
+                    if (cause instanceof IOException ioException) throw ioException;
+                    throw new IOException("Failed to calculate static-export size report", cause);
+                } catch (InterruptedException exception) {
+                    Thread.currentThread().interrupt();
+                    throw new IOException("Interrupted while calculating static-export size report", exception);
                 }
             }
+        } finally {
+            executor.shutdownNow();
         }
         List<String> warnings = new ArrayList<>();
         if (target == Target.GITHUB_PAGES && bytes > 1024L * 1024 * 1024)
@@ -255,6 +276,25 @@ public final class StaticExportService {
         report.put("warnings", warnings);
         Files.writeString(root.resolve("export-report.json"), new GsonBuilder().setPrettyPrinting().create().toJson(report));
     }
+
+    private static FileSizes measureFile(Path root, Path path, Compression brotli) throws IOException {
+        long storedBytes = Files.size(path);
+        String relativePath = root.relativize(path).toString().replace('\\', '/');
+        if (!path.toString().endsWith(".br"))
+            return new FileSizes(relativePath, storedBytes, 0, 0, 0);
+        CountingOutputStream gzipBytes = new CountingOutputStream(OutputStream.nullOutputStream());
+        long rawBytes;
+        try (InputStream compressed = Files.newInputStream(path);
+             InputStream decompressed = brotli.decompress(compressed);
+             GZIPOutputStream gzip = new GZIPOutputStream(gzipBytes)) {
+            rawBytes = decompressed.transferTo(gzip);
+            gzip.finish();
+            return new FileSizes(relativePath, storedBytes, storedBytes, rawBytes, gzipBytes.getCount());
+        }
+    }
+
+    private record FileSizes(String relativePath, long storedBytes, long brotliBytes,
+                             long rawBytes, long gzipBytes) {}
 
     private static void publish(Path staging, Path output, boolean force) throws IOException {
         if (Files.exists(output)) {
@@ -310,7 +350,7 @@ public final class StaticExportService {
                 """.formatted(escapedRoot, BrotliCompression.KEY.getFormatted()), StandardCharsets.UTF_8);
     }
 
-    private static void createExportCoreConfig(Path configRoot, Path dataRoot) throws IOException {
+    private static void createExportCoreConfig(Path configRoot, Path dataRoot, int threads) throws IOException {
         String escapedData = dataRoot.toAbsolutePath().normalize().toString()
                 .replace("\\", "\\\\")
                 .replace("\"", "\\\"");
@@ -319,11 +359,24 @@ public final class StaticExportService {
                 # needed for this one-shot render. They remain in the temporary export workspace.
                 accept-download: true
                 data: "%s"
-                render-thread-count: 3
+                render-thread-count: %d
                 render-thread-priority: 5
                 scan-for-mod-resources: true
                 metrics: false
-                """.formatted(escapedData), StandardCharsets.UTF_8);
+                """.formatted(escapedData, threads), StandardCharsets.UTF_8);
+    }
+
+    static int resolveThreadCount(int requested) {
+        if (requested < 0) throw new IllegalArgumentException("threads must not be negative");
+        if (requested > 0) return requested;
+        return resolveThreadCount(Runtime.getRuntime().availableProcessors(), Runtime.getRuntime().maxMemory());
+    }
+
+    static int resolveThreadCount(int processors, long maxHeapBytes) {
+        int cpuLimit = Math.max(1, processors - 1);
+        long heapMiB = Math.max(1, maxHeapBytes / (1024L * 1024L));
+        int heapLimit = (int) Math.max(1, (heapMiB - 512L) / 768L);
+        return Math.max(1, Math.min(8, Math.min(cpuLimit, heapLimit)));
     }
 
     private static void deleteTree(Path root) throws IOException {
