@@ -209,7 +209,7 @@ public class ResourceModelRenderer implements BlockRenderer {
 
         // face culling
         if (renderSettings.isRenderTopOnly() && faceRotationVector.y < 0.01) return;
-        if (face.getCullface() != null) {
+        if (block.isModelFaceCullingEnabled() && face.getCullface() != null) {
             ExtendedBlock b = getRotationRelativeBlock(face.getCullface());
             BlockProperties p = b.getProperties();
             if (p.isCulling()) return;

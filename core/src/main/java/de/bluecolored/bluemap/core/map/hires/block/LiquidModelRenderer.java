@@ -256,7 +256,8 @@ public class LiquidModelRenderer implements BlockRenderer {
                 faceDirVector.getZ()
         );
 
-        if (isSameLiquid(bl) || (faceDir != Direction.UP && bl.getProperties().isCulling())) return false;
+        if (block.isModelFaceCullingEnabled() &&
+                (isSameLiquid(bl) || (faceDir != Direction.UP && bl.getProperties().isCulling()))) return false;
 
         // initialize the faces
         blockModel.initialize();

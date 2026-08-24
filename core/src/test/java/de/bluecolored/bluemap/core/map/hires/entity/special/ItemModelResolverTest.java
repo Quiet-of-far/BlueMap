@@ -1,0 +1,54 @@
+/*
+ * This file is part of BlueMap, licensed under the MIT License (MIT).
+ *
+ * Copyright (c) Blue (Lukas Rieger) <https://bluecolored.de>
+ * Copyright (c) contributors
+ */
+package de.bluecolored.bluemap.core.map.hires.entity.special;
+
+import com.google.gson.JsonParser;
+import de.bluecolored.bluemap.core.resources.ResourcePath;
+import de.bluecolored.bluemap.core.resources.pack.PackVersion;
+import de.bluecolored.bluemap.core.resources.pack.resourcepack.ResourcePack;
+import de.bluecolored.bluemap.core.resources.pack.resourcepack.model.Model;
+import de.bluecolored.bluemap.core.util.Key;
+import de.bluecolored.bluemap.core.world.mca.entity.ItemStackData;
+import org.junit.jupiter.api.Test;
+
+import java.lang.reflect.Field;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+
+class ItemModelResolverTest {
+
+    @Test
+    void resolvesModernItemDefinitionToBlockModel() throws Exception {
+        ResourcePack pack = new ResourcePack(new PackVersion(55, 0));
+        Key itemId = Key.minecraft("white_concrete");
+        pack.getItemDefinitions().put(itemId, JsonParser.parseString("""
+                {"model":{"type":"minecraft:model","model":"minecraft:block/white_concrete"}}
+                """).getAsJsonObject());
+
+        assertEquals(List.of(new ResourcePath<Model>("minecraft:block/white_concrete")),
+                new ItemModelResolver(pack).resolve(item(itemId)));
+    }
+
+    @Test
+    void retainsLegacyItemModelFallback() throws Exception {
+        ResourcePack pack = new ResourcePack(new PackVersion(15, 0));
+        Key itemId = Key.minecraft("diamond");
+        ResourcePath<Model> path = new ResourcePath<>("minecraft:item/diamond");
+        pack.getModels().put(path, new Model());
+
+        assertEquals(List.of(path), new ItemModelResolver(pack).resolve(item(itemId)));
+    }
+
+    private static ItemStackData item(Key id) throws Exception {
+        ItemStackData item = new ItemStackData();
+        Field field = ItemStackData.class.getDeclaredField("id");
+        field.setAccessible(true);
+        field.set(item, id);
+        return item;
+    }
+}

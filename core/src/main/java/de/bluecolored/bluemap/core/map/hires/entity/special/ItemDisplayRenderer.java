@@ -25,6 +25,7 @@
 package de.bluecolored.bluemap.core.map.hires.entity.special;
 
 import de.bluecolored.bluemap.core.map.TextureGallery;
+import de.bluecolored.bluemap.core.logger.Logger;
 import de.bluecolored.bluemap.core.map.hires.RenderSettings;
 import de.bluecolored.bluemap.core.map.hires.TileModelView;
 import de.bluecolored.bluemap.core.map.hires.entity.EntityRenderer;
@@ -40,16 +41,19 @@ import de.bluecolored.bluemap.core.world.mca.entity.ItemDisplayEntity;
 import de.bluecolored.bluemap.core.world.mca.entity.ItemStackData;
 
 import java.awt.image.BufferedImage;
+import java.util.List;
 
 public class ItemDisplayRenderer implements EntityRenderer {
     private final ResourcePack resourcePack;
     private final TextureGallery textureGallery;
     private final ResourceModelRenderer renderer;
+    private final ItemModelResolver itemModelResolver;
 
     public ItemDisplayRenderer(ResourcePack resourcePack, TextureGallery textureGallery, RenderSettings renderSettings) {
         this.resourcePack = resourcePack;
         this.textureGallery = textureGallery;
         this.renderer = new ResourceModelRenderer(resourcePack, textureGallery, renderSettings);
+        this.itemModelResolver = new ItemModelResolver(resourcePack);
     }
 
     @Override
@@ -60,12 +64,19 @@ public class ItemDisplayRenderer implements EntityRenderer {
         if (item != null && Key.minecraft("filled_map").equals(item.getId())) {
             renderMap(item, block, model);
         } else if (item != null && item.getId() != null) {
-            ResourcePath<Model> itemModel = new ResourcePath<>(item.getId().getNamespace(), "item/" + item.getId().getValue());
-            if (resourcePack.getModels().get(itemModel) != null) {
-                renderer.render(entity, block, new Part(itemModel), model);
+            List<ResourcePath<Model>> itemModels = itemModelResolver.resolve(item);
+            for (ResourcePath<Model> itemModel : itemModels) {
+                if (resourcePack.getModels().get(itemModel) != null)
+                    renderer.render(entity, block, new Part(itemModel), model);
+            }
+            if (!itemModels.isEmpty() && model.getTileModel().size() > start) {
                 // Resource models use block coordinates (0..1), while the item
                 // renderer and display transformations use a centered origin.
+                model.initialize(start);
                 model.translate(-0.5f, -0.5f, -0.5f);
+            } else {
+                Logger.global.noFloodWarning("missing-item-display-model-" + item.getId().getFormatted(),
+                        "No static item model could be resolved for item display: " + item.getId());
             }
         }
         model.initialize(start);

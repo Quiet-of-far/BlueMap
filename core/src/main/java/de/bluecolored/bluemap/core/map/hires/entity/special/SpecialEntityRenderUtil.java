@@ -94,6 +94,27 @@ public final class SpecialEntityRenderUtil {
                 1, 1, 0, 0, 1, 0, skyLight, blockLight);
     }
 
+    public static void addDoubleSidedQuadMirroredU(
+            TileModelView view, int material,
+            float minX, float minY, float maxX, float maxY, float z,
+            int skyLight, int blockLight
+    ) {
+        TileModel model = view.getTileModel();
+        int first = view.add(4);
+        setTriangle(model, first, material,
+                minX, minY, z, maxX, minY, z, maxX, maxY, z,
+                1, 1, 0, 1, 0, 0, skyLight, blockLight);
+        setTriangle(model, first + 1, material,
+                minX, minY, z, maxX, maxY, z, minX, maxY, z,
+                1, 1, 0, 0, 1, 0, skyLight, blockLight);
+        setTriangle(model, first + 2, material,
+                maxX, minY, z, minX, minY, z, minX, maxY, z,
+                0, 1, 1, 1, 1, 0, skyLight, blockLight);
+        setTriangle(model, first + 3, material,
+                maxX, minY, z, minX, maxY, z, maxX, maxY, z,
+                0, 1, 1, 0, 0, 0, skyLight, blockLight);
+    }
+
     public static void addQuad(
             TileModelView view, int material,
             float minX, float minY, float maxX, float maxY, float z,

@@ -25,6 +25,7 @@
 package de.bluecolored.bluemap.core.resources.pack.resourcepack;
 
 import com.github.benmanes.caffeine.cache.LoadingCache;
+import com.google.gson.JsonObject;
 import de.bluecolored.bluemap.core.BlueMap;
 import de.bluecolored.bluemap.core.logger.Logger;
 import de.bluecolored.bluemap.core.map.hires.block.color.BlockColorCalculator;
@@ -78,6 +79,8 @@ public class ResourcePack extends Pack {
     @Getter private final ResourcePool<BlockState> blockStates;
     @Getter private final ResourcePool<EntityState> entityStates;
     @Getter private final ResourcePool<Model> models;
+    @Getter private final ResourcePool<JsonObject> itemDefinitions;
+    @Getter private final ResourcePool<PaintingVariant> paintingVariants;
     @Getter private final ResourcePool<Texture> textures;
     @Getter private final ResourcePool<ColorMap> colormaps;
 
@@ -96,6 +99,8 @@ public class ResourcePack extends Pack {
         this.blockStates = new ResourcePool<>();
         this.entityStates = new ResourcePool<>();
         this.models = new ResourcePool<>();
+        this.itemDefinitions = new ResourcePool<>();
+        this.paintingVariants = new ResourcePool<>();
         this.textures = new ResourcePool<>();
         this.colormaps = new ResourcePool<>();
 
@@ -211,6 +216,42 @@ public class ResourcePack extends Pack {
                                         key -> {
                                             try (BufferedReader reader = Files.newBufferedReader(file)) {
                                                 return ResourcesGson.INSTANCE.fromJson(reader, EntityState.class);
+                                            }
+                                        }
+                                ));
+                    }, BlueMap.THREAD_POOL),
+
+                    // load modern item-model definitions (1.21.4+)
+                    CompletableFuture.runAsync(() -> {
+                        list(root.resolve("assets"))
+                                .map(path -> path.resolve("items"))
+                                .filter(Files::isDirectory)
+                                .flatMap(ResourcePack::walk)
+                                .filter(path -> path.getFileName().toString().endsWith(".json"))
+                                .filter(Files::isRegularFile)
+                                .forEach(file -> itemDefinitions.load(
+                                        new ResourcePath<>(root.relativize(file), 1, 3),
+                                        key -> {
+                                            try (BufferedReader reader = Files.newBufferedReader(file)) {
+                                                return ResourcesGson.INSTANCE.fromJson(reader, JsonObject.class);
+                                            }
+                                        }
+                                ));
+                    }, BlueMap.THREAD_POOL),
+
+                    // load painting registry entries, including data-pack variants
+                    CompletableFuture.runAsync(() -> {
+                        list(root.resolve("data"))
+                                .map(path -> path.resolve("painting_variant"))
+                                .filter(Files::isDirectory)
+                                .flatMap(ResourcePack::walk)
+                                .filter(path -> path.getFileName().toString().endsWith(".json"))
+                                .filter(Files::isRegularFile)
+                                .forEach(file -> paintingVariants.load(
+                                        new ResourcePath<>(root.relativize(file), 1, 3),
+                                        key -> {
+                                            try (BufferedReader reader = Files.newBufferedReader(file)) {
+                                                return ResourcesGson.INSTANCE.fromJson(reader, PaintingVariant.class);
                                             }
                                         }
                                 ));

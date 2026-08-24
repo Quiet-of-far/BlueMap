@@ -37,6 +37,7 @@ public class BlockNeighborhood extends ExtendedBlock {
     private final ExtendedBlock[] neighborhood;
 
     private int thisIndex = -1;
+    private boolean modelFaceCullingEnabled = true;
 
     public BlockNeighborhood(BlockAccess blockAccess, ResourcePack resourcePack, RenderSettings renderSettings, DimensionType dimensionType) {
         super(blockAccess, resourcePack, renderSettings, dimensionType);
@@ -61,6 +62,19 @@ public class BlockNeighborhood extends ExtendedBlock {
                 getY() + dy,
                 getZ() + dz
         );
+    }
+
+    /**
+     * Controls whether resource-model faces may be culled against blocks in the
+     * real world. Entity block models are independent from that neighborhood
+     * and therefore need this disabled.
+     */
+    public void setModelFaceCullingEnabled(boolean enabled) {
+        this.modelFaceCullingEnabled = enabled;
+    }
+
+    public boolean isModelFaceCullingEnabled() {
+        return modelFaceCullingEnabled;
     }
 
     private ExtendedBlock getBlock(int x, int y, int z) {

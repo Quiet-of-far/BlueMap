@@ -32,7 +32,14 @@ import lombok.Getter;
 public class PaintingEntity extends MCAEntity {
     @NBTName("Motive") Object motive;
     Object variant;
-    @NBTName("Facing") byte facing = 2;
+    @NBTName("Facing") byte legacyFacing = Byte.MIN_VALUE;
+    byte facing = Byte.MIN_VALUE;
+
+    public byte getFacing() {
+        if (facing != Byte.MIN_VALUE) return facing;
+        if (legacyFacing != Byte.MIN_VALUE) return legacyFacing;
+        return 2;
+    }
 
     public String variantId() {
         Object value = variant != null ? variant : motive;

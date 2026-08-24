@@ -29,6 +29,7 @@ import de.bluecolored.bluemap.core.map.hires.RenderSettings;
 import de.bluecolored.bluemap.core.map.hires.TileModelView;
 import de.bluecolored.bluemap.core.map.hires.entity.EntityRenderer;
 import de.bluecolored.bluemap.core.resources.pack.resourcepack.ResourcePack;
+import de.bluecolored.bluemap.core.resources.pack.resourcepack.PaintingVariant;
 import de.bluecolored.bluemap.core.resources.pack.resourcepack.entitystate.Part;
 import de.bluecolored.bluemap.core.util.Key;
 import de.bluecolored.bluemap.core.world.Entity;
@@ -53,8 +54,10 @@ public class PaintingRenderer implements EntityRenderer {
     );
 
     private final TextureGallery textureGallery;
+    private final ResourcePack resourcePack;
 
     public PaintingRenderer(ResourcePack resourcePack, TextureGallery textureGallery, RenderSettings renderSettings) {
+        this.resourcePack = resourcePack;
         this.textureGallery = textureGallery;
     }
 
@@ -64,10 +67,12 @@ public class PaintingRenderer implements EntityRenderer {
         String id = painting.variantId();
         Key key = Key.parse(id);
         String value = key.getValue();
-        int[] size = VANILLA_SIZES.getOrDefault(value, size(1, 1));
-        int material = textureGallery.get(new Key(key.getNamespace(), "painting/" + value));
-        float width = size[0];
-        float height = size[1];
+        PaintingVariant variant = resourcePack.getPaintingVariants().get(key);
+        int[] fallbackSize = VANILLA_SIZES.getOrDefault(value, size(1, 1));
+        float width = variant == null ? fallbackSize[0] : Math.max(1, variant.getWidth());
+        float height = variant == null ? fallbackSize[1] : Math.max(1, variant.getHeight());
+        Key asset = variant == null || variant.getAssetId() == null ? key : variant.getAssetId();
+        int material = textureGallery.get(new Key(asset.getNamespace(), "painting/" + asset.getValue()));
         SpecialEntityRenderUtil.addDoubleSidedQuad(model, material, -width / 2f, -height / 2f,
                 width / 2f, height / 2f, 0f, block.getSunLightLevel(), block.getBlockLightLevel());
         ItemFrameRenderer.orient(model, painting.getFacing());

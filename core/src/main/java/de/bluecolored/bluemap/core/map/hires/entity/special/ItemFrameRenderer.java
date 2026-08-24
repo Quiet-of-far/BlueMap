@@ -67,7 +67,9 @@ public class ItemFrameRenderer implements EntityRenderer {
                 if (image != null) {
                     int material = SpecialEntityRenderUtil.registerTexture(textureGallery, "map", image);
                     TileModelView mapModel = new TileModelView(model.getTileModel());
-                    SpecialEntityRenderUtil.addDoubleSidedQuad(mapModel, material,
+                    // Vanilla's map renderer presents the image with U reversed
+                    // relative to the generic resource-model quad.
+                    SpecialEntityRenderUtil.addDoubleSidedQuadMirroredU(mapModel, material,
                             -0.499f,-0.499f,0.499f,0.499f,-1.01f / 16f,sky,light);
                     mapModel.rotate(mapRotationDegrees(frame.getItemRotation()), 0f, 0f, 1f);
                 }

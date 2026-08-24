@@ -32,7 +32,14 @@ import lombok.Getter;
 public class ItemFrameEntity extends MCAEntity {
     @NBTName("Item") ItemStackData item = new ItemStackData();
     @NBTName("ItemRotation") byte itemRotation;
-    @NBTName("Facing") byte facing = 2;
+    @NBTName("Facing") byte legacyFacing = Byte.MIN_VALUE;
+    byte facing = Byte.MIN_VALUE;
     boolean invisible;
     boolean fixed;
+
+    public byte getFacing() {
+        if (facing != Byte.MIN_VALUE) return facing;
+        if (legacyFacing != Byte.MIN_VALUE) return legacyFacing;
+        return 2;
+    }
 }
