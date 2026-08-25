@@ -35,6 +35,21 @@ class ItemModelResolverTest {
     }
 
     @Test
+    void retainsGeneratedItemTintDefinitions() throws Exception {
+        ResourcePack pack = new ResourcePack(new PackVersion(55, 0));
+        Key itemId = Key.minecraft("potion");
+        pack.getItemDefinitions().put(itemId, JsonParser.parseString("""
+                {"model":{"type":"minecraft:model","model":"minecraft:item/potion","tints":[
+                  {"type":"minecraft:potion","default":-13083194}
+                ]}}
+                """).getAsJsonObject());
+
+        ItemModelResolver.ResolvedModel resolved = new ItemModelResolver(pack).resolveDetailed(item(itemId)).getFirst();
+        assertEquals(new ResourcePath<Model>("minecraft:item/potion"), resolved.path());
+        assertEquals(-13083194, resolved.tints().get(0).getAsJsonObject().get("default").getAsInt());
+    }
+
+    @Test
     void retainsLegacyItemModelFallback() throws Exception {
         ResourcePack pack = new ResourcePack(new PackVersion(15, 0));
         Key itemId = Key.minecraft("diamond");

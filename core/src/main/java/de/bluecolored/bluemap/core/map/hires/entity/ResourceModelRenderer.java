@@ -96,7 +96,7 @@ public class ResourceModelRenderer implements EntityRenderer {
             tileModel.transform(part.getTransformMatrix());
     }
 
-    void render(Entity entity, BlockNeighborhood block, Model model, TintColorProvider tintProvider, TileModelView tileModel) {
+    public void render(Entity entity, BlockNeighborhood block, Model model, TintColorProvider tintProvider, TileModelView tileModel) {
         this.modelResource = model;
         this.tileModel = tileModel;
         this.tintProvider = tintProvider;
@@ -247,7 +247,7 @@ public class ResourceModelRenderer implements EntityRenderer {
 
     }
 
-    interface TintColorProvider {
+    public interface TintColorProvider {
         TintColorProvider NO_TINT = (index, color) -> color.set(1f, 1f, 1f, 1f, true);
         void setTintColor(int tintIndex, Color target);
     }

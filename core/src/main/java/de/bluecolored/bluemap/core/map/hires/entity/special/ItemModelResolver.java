@@ -21,6 +21,8 @@ import java.util.Map;
 
 /** Resolves the 1.21.4+ item-definition indirection to static resource models. */
 final class ItemModelResolver {
+    record ResolvedModel(ResourcePath<Model> path, JsonArray tints) {}
+
     private final ResourcePack resourcePack;
 
     ItemModelResolver(ResourcePack resourcePack) {
@@ -28,19 +30,23 @@ final class ItemModelResolver {
     }
 
     List<ResourcePath<Model>> resolve(ItemStackData item) {
+        return resolveDetailed(item).stream().map(ResolvedModel::path).toList();
+    }
+
+    List<ResolvedModel> resolveDetailed(ItemStackData item) {
         JsonObject definition = resourcePack.getItemDefinitions().get(item.getId());
-        List<ResourcePath<Model>> result = new ArrayList<>();
+        List<ResolvedModel> result = new ArrayList<>();
         if (definition != null && definition.has("model"))
             resolveNode(definition.get("model"), item, result, 0);
 
         if (result.isEmpty()) {
             ResourcePath<Model> legacy = new ResourcePath<>(item.getId().getNamespace(), "item/" + item.getId().getValue());
-            if (resourcePack.getModels().get(legacy) != null) result.add(legacy);
+            if (resourcePack.getModels().get(legacy) != null) result.add(new ResolvedModel(legacy, new JsonArray()));
         }
         return result;
     }
 
-    private void resolveNode(JsonElement element, ItemStackData item, List<ResourcePath<Model>> result, int depth) {
+    private void resolveNode(JsonElement element, ItemStackData item, List<ResolvedModel> result, int depth) {
         if (element == null || !element.isJsonObject() || depth > 24) return;
         JsonObject node = element.getAsJsonObject();
         String type = string(node, "type", "minecraft:model");
@@ -50,7 +56,10 @@ final class ItemModelResolver {
         switch (type) {
             case "model" -> {
                 String model = string(node, "model", null);
-                if (model != null) result.add(new ResourcePath<>(model));
+                if (model != null) {
+                    JsonArray tints = array(node, "tints");
+                    result.add(new ResolvedModel(new ResourcePath<>(model), tints == null ? new JsonArray() : tints));
+                }
             }
             case "composite" -> {
                 JsonArray models = array(node, "models");
@@ -68,7 +77,7 @@ final class ItemModelResolver {
             }
             case "special" -> {
                 String base = string(node, "base", null);
-                if (base != null) result.add(new ResourcePath<>(base));
+                if (base != null) result.add(new ResolvedModel(new ResourcePath<>(base), new JsonArray()));
             }
             case "empty" -> { }
             default -> resolveNode(node.get("fallback"), item, result, depth + 1);

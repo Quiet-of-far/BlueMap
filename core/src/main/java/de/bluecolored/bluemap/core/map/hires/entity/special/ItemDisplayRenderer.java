@@ -24,13 +24,12 @@
  */
 package de.bluecolored.bluemap.core.map.hires.entity.special;
 
-import de.bluecolored.bluemap.core.map.TextureGallery;
 import de.bluecolored.bluemap.core.logger.Logger;
+import de.bluecolored.bluemap.core.map.TextureGallery;
 import de.bluecolored.bluemap.core.map.hires.RenderSettings;
 import de.bluecolored.bluemap.core.map.hires.TileModelView;
 import de.bluecolored.bluemap.core.map.hires.entity.EntityRenderer;
 import de.bluecolored.bluemap.core.map.hires.entity.ResourceModelRenderer;
-import de.bluecolored.bluemap.core.resources.ResourcePath;
 import de.bluecolored.bluemap.core.resources.pack.resourcepack.ResourcePack;
 import de.bluecolored.bluemap.core.resources.pack.resourcepack.entitystate.Part;
 import de.bluecolored.bluemap.core.resources.pack.resourcepack.model.Model;
@@ -48,12 +47,14 @@ public class ItemDisplayRenderer implements EntityRenderer {
     private final TextureGallery textureGallery;
     private final ResourceModelRenderer renderer;
     private final ItemModelResolver itemModelResolver;
+    private final GeneratedItemRenderer generatedItemRenderer;
 
     public ItemDisplayRenderer(ResourcePack resourcePack, TextureGallery textureGallery, RenderSettings renderSettings) {
         this.resourcePack = resourcePack;
         this.textureGallery = textureGallery;
         this.renderer = new ResourceModelRenderer(resourcePack, textureGallery, renderSettings);
         this.itemModelResolver = new ItemModelResolver(resourcePack);
+        this.generatedItemRenderer = new GeneratedItemRenderer(resourcePack, textureGallery);
     }
 
     @Override
@@ -64,10 +65,18 @@ public class ItemDisplayRenderer implements EntityRenderer {
         if (item != null && Key.minecraft("filled_map").equals(item.getId())) {
             renderMap(item, block, model);
         } else if (item != null && item.getId() != null) {
-            List<ResourcePath<Model>> itemModels = itemModelResolver.resolve(item);
-            for (ResourcePath<Model> itemModel : itemModels) {
-                if (resourcePack.getModels().get(itemModel) != null)
-                    renderer.render(entity, block, new Part(itemModel), model);
+            List<ItemModelResolver.ResolvedModel> itemModels = itemModelResolver.resolveDetailed(item);
+            for (ItemModelResolver.ResolvedModel itemModel : itemModels) {
+                Model modelResource = resourcePack.getModels().get(itemModel.path());
+                if (modelResource == null) continue;
+                if (modelResource.getElements() != null) {
+                    renderer.render(entity, block, modelResource,
+                            (index, color) -> GeneratedItemRenderer.setTintColor(itemModel.tints(), index, item, color),
+                            model);
+                } else {
+                    generatedItemRenderer.render(modelResource, itemModel.tints(), item,
+                            block.getSunLightLevel(), block.getBlockLightLevel(), model);
+                }
             }
             if (!itemModels.isEmpty() && model.getTileModel().size() > start) {
                 // Resource models use block coordinates (0..1), while the item
