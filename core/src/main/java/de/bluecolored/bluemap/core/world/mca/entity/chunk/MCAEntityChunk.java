@@ -26,13 +26,19 @@ package de.bluecolored.bluemap.core.world.mca.entity.chunk;
 
 import com.flowpowered.math.vector.Vector2i;
 import de.bluecolored.bluemap.core.world.Entity;
+import de.bluecolored.bluemap.core.world.mca.entity.MCAEntity;
 import de.bluecolored.bluenbt.NBTName;
-import lombok.Getter;
 
-@Getter
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.IdentityHashMap;
+import java.util.List;
+import java.util.Set;
+
 public class MCAEntityChunk {
 
     private static final Entity[] EMPTY_ENTITIES = new Entity[0];
+    private static final int MAX_PASSENGER_DEPTH = 64;
 
     public static final MCAEntityChunk EMPTY_CHUNK = new MCAEntityChunk();
     public static final MCAEntityChunk ERRORED_CHUNK = new MCAEntityChunk();
@@ -45,5 +51,37 @@ public class MCAEntityChunk {
 
     @NBTName("Position")
     public Vector2i position = Vector2i.ZERO;
+
+    private transient Entity[] flattenedRoots;
+    private transient Entity[] flattenedEntities;
+
+    public Entity[] getEntities() {
+        if (entities.length == 0) return EMPTY_ENTITIES;
+        if (flattenedRoots == entities && flattenedEntities != null) return flattenedEntities;
+
+        List<Entity> flattened = new ArrayList<>(entities.length);
+        Set<Entity> visited = Collections.newSetFromMap(new IdentityHashMap<>());
+        for (Entity entity : entities)
+            appendEntityTree(entity, 0, flattened, visited);
+        flattenedRoots = entities;
+        flattenedEntities = flattened.toArray(EMPTY_ENTITIES);
+        return flattenedEntities;
+    }
+
+    private static void appendEntityTree(Entity entity, int depth, List<Entity> target, Set<Entity> visited) {
+        if (entity == null || depth > MAX_PASSENGER_DEPTH || !visited.add(entity)) return;
+        target.add(entity);
+        if (!(entity instanceof MCAEntity mcaEntity)) return;
+        for (Entity passenger : mcaEntity.getPassengers())
+            appendEntityTree(passenger, depth + 1, target, visited);
+    }
+
+    public int getDataVersion() {
+        return dataVersion;
+    }
+
+    public Vector2i getPosition() {
+        return position;
+    }
 
 }

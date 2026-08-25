@@ -85,8 +85,8 @@ public class ItemFrameRenderer implements EntityRenderer {
 
     static void orient(TileModelView model, byte facing) {
         switch (facing) {
-            case 0 -> model.rotate(90f, 1f, 0f, 0f);
-            case 1 -> model.rotate(-90f, 1f, 0f, 0f);
+            case 0 -> model.rotate(-90f, 1f, 0f, 0f);
+            case 1 -> model.rotate(90f, 1f, 0f, 0f);
             case 3 -> model.rotate(180f, 0f, 1f, 0f);
             case 4 -> model.rotate(90f, 0f, 1f, 0f);
             case 5 -> model.rotate(-90f, 0f, 1f, 0f);

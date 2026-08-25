@@ -24,6 +24,7 @@
  */
 package de.bluecolored.bluemap.core.map.hires.block;
 
+import de.bluecolored.bluemap.core.logger.Logger;
 import de.bluecolored.bluemap.core.map.TextureGallery;
 import de.bluecolored.bluemap.core.map.hires.TileModelView;
 import de.bluecolored.bluemap.core.map.hires.entity.special.SpecialEntityRenderUtil;
@@ -36,7 +37,6 @@ import de.bluecolored.bluemap.core.world.mca.blockentity.BannerBlockEntity;
 import de.bluecolored.bluemap.core.world.mca.blockentity.SignBlockEntity;
 
 import java.awt.image.BufferedImage;
-import java.util.List;
 import java.util.Map;
 
 final class BlockEntityOverlayRenderer {
@@ -75,47 +75,56 @@ final class BlockEntityOverlayRenderer {
 
     void render(BlockNeighborhood block, TileModelView model) {
         String blockName = block.getBlockState().getId().getValue();
-        if (!blockName.contains("sign") && !blockName.contains("banner")) return;
+        if (!blockName.contains("sign")) return;
         BlockEntity blockEntity = block.getBlockEntity();
         if (blockEntity instanceof SignBlockEntity sign) renderSign(block, sign, model);
-        else if (blockEntity instanceof BannerBlockEntity banner) renderBanner(block, banner, model);
+    }
+
+    int bannerMaterial(BlockNeighborhood block) {
+        if (!(block.getBlockEntity() instanceof BannerBlockEntity banner) || banner.getPatterns().isEmpty())
+            return -1;
+        try {
+            String blockName = block.getBlockState().getId().getValue();
+            BufferedImage image = createBannerTexture(dyeColor(bannerBaseName(blockName)));
+            for (BannerBlockEntity.Pattern pattern : banner.getPatterns())
+                applyPattern(image, pattern);
+            return SpecialEntityRenderUtil.registerTexture(textureGallery, "banner", image);
+        } catch (Exception exception) {
+            Logger.global.noFloodWarning("banner-texture-" + block.getX() + "-" + block.getY() + "-" + block.getZ(),
+                    "Failed to compose banner texture at " + block.getX() + "," + block.getY() + "," + block.getZ() + ": " + exception);
+            return -1;
+        }
     }
 
     private void renderSign(BlockNeighborhood block, SignBlockEntity sign, TileModelView model) {
         String blockName = block.getBlockState().getId().getValue();
         boolean wall = blockName.contains("wall_");
         boolean hanging = blockName.contains("hanging_sign");
-        int modelStart = model.getStart();
-        float minY = hanging ? 1f / 16f : wall ? 4f / 16f : 9f / 16f;
-        float maxY = hanging ? 10f / 16f : wall ? 13f / 16f : 17f / 16f;
-        float minZ = wall ? 0.25f / 16f : 7f / 16f;
-        float maxZ = wall ? 1.75f / 16f : 9f / 16f;
-        int wood = textureGallery.get(Key.minecraft("block/" + woodType(blockName) + "_planks"));
+        float minX = hanging ? 1f / 16f : 0.01f;
+        float maxX = hanging ? 15f / 16f : 0.99f;
+        float minY = hanging ? 0f : wall ? 4.333f / 16f : 9.333f / 16f;
+        float maxY = hanging ? 10f / 16f : wall ? 12.333f / 16f : 17.333f / 16f;
+        float minZ = hanging ? 7f / 16f : wall ? 0.25f / 16f : 7.25f / 16f;
+        float maxZ = hanging ? 9f / 16f : wall ? 1.75f / 16f : 8.75f / 16f;
         int[] lights = decorationLight(block);
-
-        SpecialEntityRenderUtil.addBox(model, wood, 1f/16f,minY,minZ,15f/16f,maxY,maxZ,lights[0],lights[1]);
-        if (!wall && !hanging)
-            SpecialEntityRenderUtil.addBox(model, wood, 7.25f/16f,0f,7.25f/16f,8.75f/16f,minY,8.75f/16f,
-                    lights[0],lights[1]);
         try {
             SignBlockEntity.TextData front = sign.getFrontText();
             if (front != null) {
                 BufferedImage image = signTexture(front);
                 int material = SpecialEntityRenderUtil.registerTexture(textureGallery, "sign", image);
-                SpecialEntityRenderUtil.addQuad(model, material, 0.04f,minY,0.96f,maxY,maxZ + 0.002f,lights[0],
-                        front.isHasGlowingText() ? 15 : lights[1],false);
+                SpecialEntityRenderUtil.addQuad(model, material, minX,minY,maxX,maxY,
+                        hanging ? minZ - 0.002f : maxZ + 0.002f, lights[0],
+                        front.isHasGlowingText() ? 15 : lights[1],hanging);
             }
             SignBlockEntity.TextData back = sign.getBackText();
             if (back != null) {
                 BufferedImage image = signTexture(back);
                 int material = SpecialEntityRenderUtil.registerTexture(textureGallery, "sign", image);
-                SpecialEntityRenderUtil.addQuad(model, material, 0.04f,minY,0.96f,maxY,minZ - 0.002f,lights[0],
-                        back.isHasGlowingText() ? 15 : lights[1],true);
+                SpecialEntityRenderUtil.addQuad(model, material, minX,minY,maxX,maxY,
+                        hanging ? maxZ + 0.002f : minZ - 0.002f, lights[0],
+                        back.isHasGlowingText() ? 15 : lights[1],!hanging);
             }
         } catch (Exception ignored) {}
-
-        model.initialize(modelStart);
-        orientDecoration(model, block.getBlockState().getProperties(), wall);
     }
 
     private BufferedImage signTexture(SignBlockEntity.TextData data) {
@@ -123,40 +132,6 @@ final class BlockEntityOverlayRenderer {
         int foreground = 0xff000000 | rgb;
         return SpecialEntityRenderUtil.renderSignText(data.getMessages(), foreground, 0x00000000,
                 data.isHasGlowingText(), 0);
-    }
-
-    private void renderBanner(BlockNeighborhood block, BannerBlockEntity banner, TileModelView model) {
-        try {
-            String blockName = block.getBlockState().getId().getValue();
-            int modelStart = model.getStart();
-            String baseName = bannerBaseName(blockName);
-            BufferedImage image = createBannerTexture(dyeColor(baseName));
-            for (BannerBlockEntity.Pattern pattern : banner.getPatterns())
-                applyPattern(image, pattern);
-
-            image = image.getSubimage(1, 1, 21, 40);
-            int material = SpecialEntityRenderUtil.registerTexture(textureGallery, "banner", image);
-            boolean wall = blockName.contains("wall_banner");
-            float minY = wall ? -14.5f / 16f : 1.5f / 16f;
-            float maxY = wall ? 13.3f / 16f : 29.3f / 16f;
-            float minZ = (wall ? 0.65f : 7.25f) / 16f;
-            float maxZ = (wall ? 1.25f : 7.85f) / 16f;
-            int[] lights = decorationLight(block);
-            int wood = textureGallery.get(Key.minecraft("block/oak_planks"));
-            float barMinZ = (wall ? 0f : 6.5f) / 16f;
-            float barMaxZ = (wall ? 2f : 9.5f) / 16f;
-            SpecialEntityRenderUtil.addBox(model, wood, 0.5f/16f,maxY,barMinZ,15.5f/16f,maxY+1f/16f,barMaxZ,
-                    lights[0], lights[1]);
-            if (!wall)
-                SpecialEntityRenderUtil.addBox(model, wood, 7.25f/16f,0f,7.25f/16f,8.75f/16f,maxY,8.75f/16f,
-                        lights[0], lights[1]);
-            SpecialEntityRenderUtil.addQuad(model, material, 1.25f/16f,minY,14.75f/16f,maxY,maxZ,
-                    lights[0], lights[1], false);
-            SpecialEntityRenderUtil.addQuad(model, material, 1.25f/16f,minY,14.75f/16f,maxY,minZ,
-                    lights[0], lights[1], true);
-            model.initialize(modelStart);
-            orientDecoration(model, block.getBlockState().getProperties(), wall);
-        } catch (Exception ignored) {}
     }
 
     private BufferedImage createBannerTexture(int color) throws Exception {
@@ -184,7 +159,11 @@ final class BlockEntityOverlayRenderer {
     private void applyPattern(BufferedImage target, BannerBlockEntity.Pattern pattern) throws Exception {
         Key asset = patternAsset(pattern.getPattern());
         Texture maskTexture = resourcePack.getTextures().get(new Key(asset.getNamespace(), "entity/banner/" + asset.getValue()));
-        if (maskTexture == null) return;
+        if (maskTexture == null) {
+            Logger.global.noFloodWarning("missing-banner-pattern-" + asset.getFormatted(),
+                    "Missing banner-pattern texture: " + asset);
+            return;
+        }
         BufferedImage mask = maskTexture.getTextureImage();
         int color = dyeColor(pattern.getColor());
         for (int y = 0; y < target.getHeight(); y++) {
@@ -213,28 +192,6 @@ final class BlockEntityOverlayRenderer {
         return new Key(key.getNamespace(), LEGACY_PATTERNS.getOrDefault(key.getValue(), key.getValue()));
     }
 
-    static float decorationRotation(Map<String, String> properties, boolean wall) {
-        if (wall) {
-            return switch (properties.getOrDefault("facing", "south")) {
-                case "north" -> 180f;
-                case "west" -> 90f;
-                case "east" -> -90f;
-                default -> 0f;
-            };
-        }
-        try {
-            return Math.floorMod(Integer.parseInt(properties.getOrDefault("rotation", "0")), 16) * 22.5f;
-        } catch (NumberFormatException ignored) {
-            return 0f;
-        }
-    }
-
-    private static void orientDecoration(TileModelView model, Map<String, String> properties, boolean wall) {
-        float rotation = decorationRotation(properties, wall);
-        if (rotation == 0f) return;
-        model.translate(-0.5f, 0f, -0.5f).rotate(rotation, 0f, 1f, 0f).translate(0.5f, 0f, 0.5f);
-    }
-
     private static int[] decorationLight(BlockNeighborhood block) {
         int sky = block.getSunLightLevel();
         int light = block.getBlockLightLevel();
@@ -245,13 +202,6 @@ final class BlockEntityOverlayRenderer {
             light = Math.max(light, neighbor.getBlockLightLevel());
         }
         return new int[]{sky, light};
-    }
-
-    private static String woodType(String blockName) {
-        String name = blockName;
-        for (String suffix : new String[]{"_wall_hanging_sign", "_hanging_sign", "_wall_sign", "_sign"})
-            if (name.endsWith(suffix)) return name.substring(0, name.length() - suffix.length());
-        return "oak";
     }
 
     private static int dyeColor(Object value) {

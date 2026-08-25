@@ -150,8 +150,10 @@ public final class SpecialEntityRenderUtil {
                                 int skyLight,int blockLight) {
         TileModel model = view.getTileModel();
         int first = view.add(2);
-        setTriangle(model, first, material, x0,y0,z0,x1,y1,z1,x2,y2,z2, 0,1,1,1,1,0,skyLight,blockLight);
-        setTriangle(model, first + 1, material, x0,y0,z0,x2,y2,z2,x3,y3,z3, 0,1,1,0,0,0,skyLight,blockLight);
+        // addBox supplies its corners in inward order. Reverse each triangle so
+        // browser FrontSide culling keeps the outside of the box visible.
+        setTriangle(model, first, material, x0,y0,z0,x2,y2,z2,x1,y1,z1, 0,1,1,0,1,1,skyLight,blockLight);
+        setTriangle(model, first + 1, material, x0,y0,z0,x3,y3,z3,x2,y2,z2, 0,1,0,0,1,0,skyLight,blockLight);
     }
 
     private static void setTriangle(TileModel model, int face, int material,

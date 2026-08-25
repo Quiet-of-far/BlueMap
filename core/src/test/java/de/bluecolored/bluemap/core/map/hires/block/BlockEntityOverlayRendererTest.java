@@ -11,7 +11,9 @@ import org.junit.jupiter.api.Test;
 
 import java.util.Map;
 
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class BlockEntityOverlayRendererTest {
 
@@ -29,10 +31,9 @@ class BlockEntityOverlayRendererTest {
     }
 
     @Test
-    void rotatesStandingAndWallDecorationsFromBlockState() {
-        assertEquals(90f, BlockEntityOverlayRenderer.decorationRotation(Map.of("rotation", "4"), false));
-        assertEquals(180f, BlockEntityOverlayRenderer.decorationRotation(Map.of("facing", "north"), true));
-        assertEquals(90f, BlockEntityOverlayRenderer.decorationRotation(Map.of("facing", "west"), true));
-        assertEquals(-90f, BlockEntityOverlayRenderer.decorationRotation(Map.of("facing", "east"), true));
+    void onlyOverridesTintedBannerClothWhenAPatternMaterialExists() {
+        assertFalse(ResourceModelRenderer.usesBannerMaterial(-1, 0));
+        assertFalse(ResourceModelRenderer.usesBannerMaterial(12, -1));
+        assertTrue(ResourceModelRenderer.usesBannerMaterial(12, 0));
     }
 }

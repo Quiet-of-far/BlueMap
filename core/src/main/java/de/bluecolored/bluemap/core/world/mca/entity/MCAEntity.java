@@ -41,6 +41,8 @@ import java.util.UUID;
 @SuppressWarnings("FieldMayBeFinal")
 public class MCAEntity implements Entity {
 
+    private static final Entity[] EMPTY_PASSENGERS = new Entity[0];
+
     Key id;
     @NBTName("UUID") UUID uuid;
     @NBTName("CustomName") Object customName;
@@ -48,5 +50,6 @@ public class MCAEntity implements Entity {
     @NBTName("Pos") Vector3d pos;
     @NBTName("Motion") Vector3d motion;
     @NBTName("Rotation") Vector2f rotation;
+    @NBTName("Passengers") Entity[] passengers = EMPTY_PASSENGERS;
 
 }

@@ -80,6 +80,7 @@ public class ResourceModelRenderer implements BlockRenderer {
     private TileModelView blockModel;
     private Color blockColor;
     private float blockColorOpacity;
+    private int bannerMaterial;
 
     public ResourceModelRenderer(ResourcePack resourcePack, TextureGallery textureGallery, RenderSettings renderSettings) {
         this.modelProvider = resourcePack.getModels()::get;
@@ -101,6 +102,7 @@ public class ResourceModelRenderer implements BlockRenderer {
         this.blockColorOpacity = 0f;
         this.variant = variant;
         this.modelResource = variant.getModel().getResource(modelProvider);
+        this.bannerMaterial = blockEntityOverlayRenderer.bannerMaterial(block);
 
         if (this.modelResource == null) return;
 
@@ -238,7 +240,8 @@ public class ResourceModelRenderer implements BlockRenderer {
 
         // ####### texture
         ResourcePath<Texture> texturePath = face.getTexture().getTexturePath(modelResource.getTextures()::get);
-        int textureId = textureGallery.get(texturePath);
+        boolean dynamicBannerFace = usesBannerMaterial(bannerMaterial, face.getTintindex());
+        int textureId = dynamicBannerFace ? bannerMaterial : textureGallery.get(texturePath);
         tileModel.setMaterialIndex(face1, textureId);
         tileModel.setMaterialIndex(face2, textureId);
 
@@ -286,7 +289,7 @@ public class ResourceModelRenderer implements BlockRenderer {
 
 
         // ####### face-tint
-        if (face.getTintindex() >= 0) {
+        if (face.getTintindex() >= 0 && !dynamicBannerFace) {
             if (tintColor.a < 0) {
                 blockColorCalculator.getBlockColor(block, tintColor);
             }
@@ -342,6 +345,10 @@ public class ResourceModelRenderer implements BlockRenderer {
                 blockColor.add(mapColor);
             }
         }
+    }
+
+    static boolean usesBannerMaterial(int material, int tintIndex) {
+        return material >= 0 && tintIndex >= 0;
     }
 
     private final VectorM3f rotatedNormal = new VectorM3f(0, 0, 0);

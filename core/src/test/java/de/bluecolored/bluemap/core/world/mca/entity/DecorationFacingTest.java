@@ -24,9 +24,16 @@ class DecorationFacingTest {
     @Test
     void acceptsLegacyAndLowercasePaintingFacing() {
         PaintingEntity entity = new PaintingEntity();
-        entity.legacyFacing = 3;
-        assertEquals(3, entity.getFacing());
-        entity.facing = 2;
-        assertEquals(2, entity.getFacing());
+        for (byte legacy = 2; legacy <= 5; legacy++) {
+            entity.legacyFacing = legacy;
+            entity.facing = Byte.MIN_VALUE;
+            assertEquals(legacy, entity.getFacing());
+        }
+
+        byte[] normalized = {3, 4, 2, 5};
+        for (byte modern = 0; modern < normalized.length; modern++) {
+            entity.facing = modern;
+            assertEquals(normalized[modern], entity.getFacing());
+        }
     }
 }

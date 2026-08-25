@@ -36,7 +36,17 @@ public class PaintingEntity extends MCAEntity {
     byte facing = Byte.MIN_VALUE;
 
     public byte getFacing() {
-        if (facing != Byte.MIN_VALUE) return facing;
+        if (facing != Byte.MIN_VALUE) {
+            // Since 1.21.5 paintings use the horizontal-direction index rather
+            // than the six-direction entity Facing index.
+            return switch (facing) {
+                case 0 -> 3; // south
+                case 1 -> 4; // west
+                case 2 -> 2; // north
+                case 3 -> 5; // east
+                default -> 2;
+            };
+        }
         if (legacyFacing != Byte.MIN_VALUE) return legacyFacing;
         return 2;
     }
