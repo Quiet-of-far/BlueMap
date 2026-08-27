@@ -58,16 +58,24 @@ final class StaticItemRenderer {
         return target.getSize() > 0;
     }
 
-    private static void applyDisplayTransform(Model model, String context, TileModelView target) {
+    static void applyDisplayTransform(Model model, String context, TileModelView target) {
         if (context == null) return;
         Model.DisplayTransform transform = model.getDisplay().get(context);
         if (transform == null) return;
         float[] scale = vector(transform.getScale(), 1f, 1f, 1f);
         float[] rotation = vector(transform.getRotation(), 0f, 0f, 0f);
         float[] translation = vector(transform.getTranslation(), 0f, 0f, 0f);
-        target.scale(scale[0], scale[1], scale[2])
+        // Item-model display transforms use the center of the 0..1 model as
+        // their pivot. Applying them around the block origin shifts every
+        // scaled or rotated item inside item frames and item displays.
+        target.translate(-0.5f, -0.5f, -0.5f)
+                .scale(scale[0], scale[1], scale[2])
                 .rotateXYZ(rotation[0], rotation[1], rotation[2])
-                .translate(translation[0] / 16f, translation[1] / 16f, translation[2] / 16f);
+                .translate(
+                        0.5f + translation[0] / 16f,
+                        0.5f + translation[1] / 16f,
+                        0.5f + translation[2] / 16f
+                );
     }
 
     private static float[] vector(float[] value, float x, float y, float z) {
