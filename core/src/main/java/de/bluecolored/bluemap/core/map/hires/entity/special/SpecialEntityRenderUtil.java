@@ -220,30 +220,33 @@ public final class SpecialEntityRenderUtil {
     }
 
     public static BufferedImage renderText(String text, int maxWidth, int foreground, int background, boolean shadow, int alignment) {
-        Font font = displayableFont(text, 16);
+        // Vanilla uses a 9 px font and advances text-display lines by 10 px.
+        Font font = displayableFont(text, 9);
         BufferedImage measureImage = new BufferedImage(1, 1, BufferedImage.TYPE_INT_ARGB);
-        FontMetrics metrics = measureImage.createGraphics().getFontMetrics(font);
+        Graphics2D measureGraphics = measureImage.createGraphics();
+        FontMetrics metrics = measureGraphics.getFontMetrics(font);
         int widthLimit = Math.max(16, maxWidth);
         List<String> lines = wrap(text, metrics, widthLimit);
-        int width = Math.max(1, Math.min(widthLimit, lines.stream().mapToInt(metrics::stringWidth).max().orElse(1)) + 4);
-        int height = Math.max(1, lines.size() * metrics.getHeight() + 4);
+        int width = Math.max(1, Math.min(widthLimit, lines.stream().mapToInt(metrics::stringWidth).max().orElse(1)) + 2);
+        int height = Math.max(1, lines.size() * 10);
+        measureGraphics.dispose();
         BufferedImage image = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
         Graphics2D graphics = image.createGraphics();
         graphics.setComposite(AlphaComposite.Src);
         graphics.setColor(new java.awt.Color(background, true));
         graphics.fillRect(0, 0, width, height);
         graphics.setFont(font);
-        int y = 2 + metrics.getAscent();
-        for (String line : lines) {
+        for (int lineIndex = 0; lineIndex < lines.size(); lineIndex++) {
+            String line = lines.get(lineIndex);
             int lineWidth = metrics.stringWidth(line);
-            int x = alignment < 0 ? 2 : alignment > 0 ? width - lineWidth - 2 : (width - lineWidth) / 2;
+            int x = alignment < 0 ? 1 : alignment > 0 ? width - lineWidth - 1 : (width - lineWidth) / 2;
+            int y = lineIndex * 10 + Math.max(0, (10 - metrics.getHeight()) / 2) + metrics.getAscent();
             if (shadow) {
                 graphics.setColor(new java.awt.Color(0xA0000000, true));
                 graphics.drawString(line, x + 1, y + 1);
             }
             graphics.setColor(new java.awt.Color(foreground, true));
             graphics.drawString(line, x, y);
-            y += metrics.getHeight();
         }
         graphics.dispose();
         return image;

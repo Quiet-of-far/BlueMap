@@ -46,7 +46,20 @@ public class BlockDisplayRenderer implements EntityRenderer {
     @Override
     public void render(Entity entity, BlockNeighborhood block, Part part, TileModelView model) {
         if (!(entity instanceof BlockDisplayEntity display)) return;
+        int start = model.getTileModel().size();
         renderer.render(block, display.getBlockState(), model, new Color());
+        makeDoubleSided(model, start);
+        model.initialize(start);
         display.applyTransformation(model);
+    }
+
+    static void makeDoubleSided(TileModelView view, int start) {
+        var model = view.getTileModel();
+        int count = model.size() - start;
+        int reverseStart = model.add(count);
+        for (int i = 0; i < count; i++) {
+            model.copyFace(start + i, reverseStart + i);
+            model.invertOrientation(reverseStart + i);
+        }
     }
 }

@@ -187,6 +187,18 @@ public class ArrayTileModel implements TileModel {
     }
 
     @Override
+    public ArrayTileModel copyFace(int source, int target) {
+        System.arraycopy(position, source * FI_POSITION, position, target * FI_POSITION, FI_POSITION);
+        System.arraycopy(uv, source * FI_UV, uv, target * FI_UV, FI_UV);
+        System.arraycopy(ao, source * FI_AO, ao, target * FI_AO, FI_AO);
+        System.arraycopy(color, source * FI_COLOR, color, target * FI_COLOR, FI_COLOR);
+        sunlight[target] = sunlight[source];
+        blocklight[target] = blocklight[source];
+        materialIndex[target] = materialIndex[source];
+        return this;
+    }
+
+    @Override
     public ArrayTileModel invertOrientation(int face) {
         int index;
         float x, y, z;

@@ -96,6 +96,11 @@ public class VoidTileModel implements TileModel {
     }
 
     @Override
+    public TileModel copyFace(int source, int target) {
+        return this;
+    }
+
+    @Override
     public TileModel invertOrientation(int face) {
         return this;
     }

@@ -63,6 +63,9 @@ public interface TileModel {
 
     TileModel setMaterialIndex(int face, int m);
 
+    /** Copies all attributes of one triangle to another triangle. */
+    TileModel copyFace(int source, int target);
+
     TileModel invertOrientation(int face);
 
     TileModel rotate(
