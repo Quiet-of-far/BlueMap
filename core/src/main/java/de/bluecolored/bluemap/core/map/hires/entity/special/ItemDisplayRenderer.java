@@ -56,7 +56,7 @@ public class ItemDisplayRenderer implements EntityRenderer {
         if (item != null && Key.minecraft("filled_map").equals(item.getId())) {
             renderMap(item, block, model);
         } else if (item != null && item.getId() != null) {
-            if (itemRenderer.render(entity, block, item, model)) {
+            if (itemRenderer.render(entity, block, item, display.getItemDisplay(), model)) {
                 // Resource models use block coordinates (0..1), while the item
                 // renderer and display transformations use a centered origin.
                 model.translate(-0.5f, -0.5f, -0.5f);
@@ -66,7 +66,6 @@ public class ItemDisplayRenderer implements EntityRenderer {
             }
         }
         model.initialize(start);
-        applyDisplayContext(display.getItemDisplay(), model);
         // Vanilla applies this correction outside the selected item-display
         // context (since 23w16a).
         model.rotate(180f, 0f, 1f, 0f);
@@ -83,14 +82,4 @@ public class ItemDisplayRenderer implements EntityRenderer {
         } catch (Exception ignored) {}
     }
 
-    private static void applyDisplayContext(String context, TileModelView model) {
-        if (context == null) return;
-        switch (context) {
-            case "ground" -> model.scale(0.5f, 0.5f, 0.5f).translate(0f, 0.25f, 0f);
-            case "fixed" -> model.rotateYXZ(0f, 180f, 0f).translate(0f, 0f, 0.4375f);
-            case "head" -> model.translate(0f, 0.75f, 0f);
-            case "gui" -> model.rotateYXZ(30f, 225f, 0f).scale(0.625f, 0.625f, 0.625f);
-            default -> { }
-        }
-    }
 }

@@ -70,6 +70,7 @@ public class ResourceModelRenderer implements EntityRenderer {
     private TileModelView tileModel;
     private int sunLight, blockLight;
     private TintColorProvider tintProvider;
+    private TextureProvider textureProvider = TextureProvider.NO_OVERRIDE;
 
     @SuppressWarnings("unused")
     public ResourceModelRenderer(ResourcePack resourcePack, TextureGallery textureGallery, RenderSettings renderSettings) {
@@ -97,9 +98,15 @@ public class ResourceModelRenderer implements EntityRenderer {
     }
 
     public void render(Entity entity, BlockNeighborhood block, Model model, TintColorProvider tintProvider, TileModelView tileModel) {
+        render(entity, block, model, tintProvider, TextureProvider.NO_OVERRIDE, tileModel);
+    }
+
+    public void render(Entity entity, BlockNeighborhood block, Model model, TintColorProvider tintProvider,
+                       TextureProvider textureProvider, TileModelView tileModel) {
         this.modelResource = model;
         this.tileModel = tileModel;
         this.tintProvider = tintProvider;
+        this.textureProvider = textureProvider;
 
         // light calculation
         LightData blockLightData = block.getLightData();
@@ -187,7 +194,8 @@ public class ResourceModelRenderer implements EntityRenderer {
 
         // ####### texture
         ResourcePath<Texture> texturePath = face.getTexture().getTexturePath(modelResource.getTextures()::get);
-        int textureId = textureGallery.get(texturePath);
+        int textureId = textureProvider.getMaterial(texturePath);
+        if (textureId < 0) textureId = textureGallery.get(texturePath);
         tileModel.setMaterialIndex(face1, textureId);
         tileModel.setMaterialIndex(face2, textureId);
 
@@ -250,6 +258,11 @@ public class ResourceModelRenderer implements EntityRenderer {
     public interface TintColorProvider {
         TintColorProvider NO_TINT = (index, color) -> color.set(1f, 1f, 1f, 1f, true);
         void setTintColor(int tintIndex, Color target);
+    }
+
+    public interface TextureProvider {
+        TextureProvider NO_OVERRIDE = texture -> -1;
+        int getMaterial(ResourcePath<Texture> texture);
     }
 
 }

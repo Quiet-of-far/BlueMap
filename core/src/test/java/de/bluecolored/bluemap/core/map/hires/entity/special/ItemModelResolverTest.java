@@ -59,6 +59,24 @@ class ItemModelResolverTest {
         assertEquals(List.of(path), new ItemModelResolver(pack).resolve(item(itemId)));
     }
 
+    @Test
+    void selectsTheSavedDisplayContextAndRetainsSpecialModel() throws Exception {
+        ResourcePack pack = new ResourcePack(new PackVersion(55, 0));
+        Key itemId = Key.minecraft("trident");
+        pack.getItemDefinitions().put(itemId, JsonParser.parseString("""
+                {"model":{"type":"minecraft:select","property":"minecraft:display_context",
+                  "cases":[{"when":"fixed","model":{"type":"minecraft:model","model":"minecraft:item/trident"}}],
+                  "fallback":{"type":"minecraft:special","base":"minecraft:item/trident_in_hand",
+                    "model":{"type":"minecraft:trident"}}}}
+                """).getAsJsonObject());
+
+        var resolver = new ItemModelResolver(pack);
+        assertEquals(new ResourcePath<Model>("minecraft:item/trident"),
+                resolver.resolveDetailed(item(itemId), "fixed").getFirst().path());
+        var special = resolver.resolveDetailed(item(itemId), "thirdperson_righthand").getFirst();
+        assertEquals("minecraft:trident", special.special().get("type").getAsString());
+    }
+
     private static ItemStackData item(Key id) throws Exception {
         ItemStackData item = new ItemStackData();
         Field field = ItemStackData.class.getDeclaredField("id");

@@ -10,6 +10,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import de.bluecolored.bluemap.core.resources.ResourcePath;
+import de.bluecolored.bluemap.core.logger.Logger;
 import de.bluecolored.bluemap.core.resources.pack.resourcepack.ResourcePack;
 import de.bluecolored.bluemap.core.resources.pack.resourcepack.model.Model;
 import de.bluecolored.bluemap.core.util.Key;
@@ -21,7 +22,9 @@ import java.util.Map;
 
 /** Resolves the 1.21.4+ item-definition indirection to static resource models. */
 final class ItemModelResolver {
-    record ResolvedModel(ResourcePath<Model> path, JsonArray tints) {}
+    record ResolvedModel(ResourcePath<Model> path, JsonArray tints, JsonObject special) {
+        ResolvedModel(ResourcePath<Model> path, JsonArray tints) { this(path, tints, null); }
+    }
 
     private final ResourcePack resourcePack;
 
@@ -30,14 +33,18 @@ final class ItemModelResolver {
     }
 
     List<ResourcePath<Model>> resolve(ItemStackData item) {
-        return resolveDetailed(item).stream().map(ResolvedModel::path).toList();
+        return resolveDetailed(item, "fixed").stream().map(ResolvedModel::path).toList();
     }
 
     List<ResolvedModel> resolveDetailed(ItemStackData item) {
+        return resolveDetailed(item, "fixed");
+    }
+
+    List<ResolvedModel> resolveDetailed(ItemStackData item, String displayContext) {
         JsonObject definition = resourcePack.getItemDefinitions().get(item.getId());
         List<ResolvedModel> result = new ArrayList<>();
         if (definition != null && definition.has("model"))
-            resolveNode(definition.get("model"), item, result, 0);
+            resolveNode(definition.get("model"), item, displayContext, result, 0);
 
         if (result.isEmpty()) {
             ResourcePath<Model> legacy = new ResourcePath<>(item.getId().getNamespace(), "item/" + item.getId().getValue());
@@ -46,7 +53,8 @@ final class ItemModelResolver {
         return result;
     }
 
-    private void resolveNode(JsonElement element, ItemStackData item, List<ResolvedModel> result, int depth) {
+    private void resolveNode(JsonElement element, ItemStackData item, String displayContext,
+                             List<ResolvedModel> result, int depth) {
         if (element == null || !element.isJsonObject() || depth > 24) return;
         JsonObject node = element.getAsJsonObject();
         String type = string(node, "type", "minecraft:model");
@@ -63,36 +71,57 @@ final class ItemModelResolver {
             }
             case "composite" -> {
                 JsonArray models = array(node, "models");
-                if (models != null) models.forEach(child -> resolveNode(child, item, result, depth + 1));
+                if (models != null) models.forEach(child -> resolveNode(child, item, displayContext, result, depth + 1));
             }
-            case "condition" -> resolveNode(node.get(componentPresent(node, item) ? "on_true" : "on_false"),
-                    item, result, depth + 1);
+            case "condition" -> resolveNode(node.get(condition(node, item) ? "on_true" : "on_false"),
+                    item, displayContext, result, depth + 1);
             case "select" -> {
-                JsonElement selected = selectCase(node, item);
-                resolveNode(selected != null ? selected : node.get("fallback"), item, result, depth + 1);
+                JsonElement selected = selectCase(node, item, displayContext);
+                resolveNode(selected != null ? selected : node.get("fallback"), item, displayContext, result, depth + 1);
             }
             case "range_dispatch" -> {
                 JsonElement selected = rangeCase(node, item);
-                resolveNode(selected != null ? selected : node.get("fallback"), item, result, depth + 1);
+                resolveNode(selected != null ? selected : node.get("fallback"), item, displayContext, result, depth + 1);
             }
             case "special" -> {
                 String base = string(node, "base", null);
-                if (base != null) result.add(new ResolvedModel(new ResourcePath<>(base), new JsonArray()));
+                JsonObject special = node.has("model") && node.get("model").isJsonObject() ?
+                        node.getAsJsonObject("model") : new JsonObject();
+                if (base != null) result.add(new ResolvedModel(new ResourcePath<>(base), new JsonArray(), special));
             }
-            case "empty" -> { }
-            default -> resolveNode(node.get("fallback"), item, result, depth + 1);
+            case "empty", "bundle/selected_item" -> { }
+            default -> {
+                Logger.global.noFloodWarning("unknown-static-item-node-" + type,
+                        "Unknown static item-model node '" + type + "'; attempting its fallback");
+                resolveNode(node.get("fallback"), item, displayContext, result, depth + 1);
+            }
         }
     }
 
-    private static boolean componentPresent(JsonObject node, ItemStackData item) {
-        String component = string(node, "component", string(node, "property", ""));
-        Object value = component(item, component);
-        if (value instanceof Boolean bool) return bool;
-        return value != null;
+    private static boolean condition(JsonObject node, ItemStackData item) {
+        String property = string(node, "property", "");
+        return switch (shortName(property)) {
+            case "using_item", "fishing_rod/cast", "bundle/has_selected_item" -> false;
+            case "broken" -> numericComponent(item, "minecraft:damage") >=
+                    numericComponent(item, "minecraft:max_damage") && numericComponent(item, "minecraft:max_damage") > 0;
+            case "has_component" -> component(item, string(node, "component", "")) != null;
+            default -> {
+                Object value = component(item, string(node, "component", property));
+                yield value instanceof Boolean bool ? bool : value != null;
+            }
+        };
     }
 
-    private static JsonElement selectCase(JsonObject node, ItemStackData item) {
-        Object value = component(item, string(node, "component", string(node, "property", "")));
+    private static JsonElement selectCase(JsonObject node, ItemStackData item, String displayContext) {
+        String property = string(node, "property", "");
+        Object value = switch (shortName(property)) {
+            case "display_context" -> displayContext;
+            case "trim_material" -> nested(component(item, "minecraft:trim"), "material");
+            case "charge_type" -> chargeType(component(item, "minecraft:charged_projectiles"));
+            case "block_state" -> nested(component(item, "minecraft:block_state"), string(node, "block_state_property", ""));
+            case "local_time", "context_dimension" -> null;
+            default -> component(item, string(node, "component", property));
+        };
         if (value == null) return null;
         JsonArray cases = array(node, "cases");
         if (cases == null) return null;
@@ -115,7 +144,14 @@ final class ItemModelResolver {
     }
 
     private static JsonElement rangeCase(JsonObject node, ItemStackData item) {
-        double value = numericComponent(item, string(node, "component", string(node, "property", "")));
+        String property = string(node, "property", "");
+        double value = switch (shortName(property)) {
+            case "damage" -> damage(item);
+            case "count" -> item.getCount();
+            case "custom_model_data" -> numericComponent(item, "minecraft:custom_model_data");
+            case "compass", "time", "crossbow/pull", "use_duration", "use_cycle" -> 0d;
+            default -> numericComponent(item, string(node, "component", property));
+        };
         value *= number(node, "scale", 1d);
         JsonElement selected = null;
         JsonArray entries = array(node, "entries");
@@ -146,6 +182,28 @@ final class ItemModelResolver {
                 return number.doubleValue();
         }
         return 0d;
+    }
+
+    private static double damage(ItemStackData item) {
+        double damage = numericComponent(item, "minecraft:damage");
+        double maximum = numericComponent(item, "minecraft:max_damage");
+        return maximum <= 0 ? 0 : damage / maximum;
+    }
+
+    private static Object nested(Object value, String key) {
+        return value instanceof Map<?, ?> map ? map.get(key) : null;
+    }
+
+    private static String chargeType(Object value) {
+        if (!(value instanceof List<?> list) || list.isEmpty()) return null;
+        Object first = list.getFirst();
+        String id = first instanceof Map<?, ?> map ? String.valueOf(map.get("id")) : String.valueOf(first);
+        return id.contains("firework_rocket") ? "rocket" : "arrow";
+    }
+
+    private static String shortName(String value) {
+        int colon = value.indexOf(':');
+        return colon < 0 ? value : value.substring(colon + 1);
     }
 
     private static String string(JsonObject object, String key, String fallback) {

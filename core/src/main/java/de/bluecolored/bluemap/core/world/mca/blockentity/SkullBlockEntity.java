@@ -42,6 +42,11 @@ public class SkullBlockEntity extends MCABlockEntity {
     @Nullable String customName;
     @Nullable String noteBlockSound;
     @Nullable Profile profile;
+    @Nullable Profile skullOwner;
+
+    public @Nullable Profile getEffectiveProfile() {
+        return profile != null ? profile : skullOwner;
+    }
 
     @Getter
     @EqualsAndHashCode
@@ -64,6 +69,7 @@ public class SkullBlockEntity extends MCABlockEntity {
         @Nullable String signature;
 
         private Property(Map<String, Object> data) {
+            this.name = (String) data.getOrDefault("name", "");
             this.signature = (String) data.get("signature");
             this.value = (String) data.getOrDefault("value", "");
         }

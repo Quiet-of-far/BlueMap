@@ -85,7 +85,7 @@ public class ItemFrameRenderer implements EntityRenderer {
             } catch (Exception ignoredException) {}
         } else if (item != null && item.getId() != null && !Key.minecraft("air").equals(item.getId())) {
             int itemStart = model.getTileModel().size();
-            if (itemRenderer.render(entity, block, item, model.initialize())) {
+            if (itemRenderer.render(entity, block, item, "fixed", model.initialize())) {
                 model.initialize(itemStart)
                         .translate(-0.5f, -0.5f, -0.5f)
                         .rotate(180f, 0f, 1f, 0f)

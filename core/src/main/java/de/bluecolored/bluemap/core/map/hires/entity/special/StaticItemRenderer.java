@@ -22,20 +22,29 @@ final class StaticItemRenderer {
     private final ResourceModelRenderer resourceModelRenderer;
     private final ItemModelResolver itemModelResolver;
     private final GeneratedItemRenderer generatedItemRenderer;
+    private final SpecialItemRenderer specialItemRenderer;
 
     StaticItemRenderer(ResourcePack resourcePack, TextureGallery textureGallery, RenderSettings renderSettings) {
         this.resourcePack = resourcePack;
         this.resourceModelRenderer = new ResourceModelRenderer(resourcePack, textureGallery, renderSettings);
         this.itemModelResolver = new ItemModelResolver(resourcePack);
         this.generatedItemRenderer = new GeneratedItemRenderer(resourcePack, textureGallery);
+        this.specialItemRenderer = new SpecialItemRenderer(resourcePack, textureGallery, renderSettings);
     }
 
     boolean render(Entity entity, BlockNeighborhood block, ItemStackData item, TileModelView target) {
+        return render(entity, block, item, "fixed", target);
+    }
+
+    boolean render(Entity entity, BlockNeighborhood block, ItemStackData item, String displayContext, TileModelView target) {
         int start = target.getTileModel().size();
-        for (ItemModelResolver.ResolvedModel resolved : itemModelResolver.resolveDetailed(item)) {
+        for (ItemModelResolver.ResolvedModel resolved : itemModelResolver.resolveDetailed(item, displayContext)) {
             Model model = resourcePack.getModels().get(resolved.path());
             if (model == null) continue;
-            if (model.getElements() != null) {
+            int modelStart = target.getTileModel().size();
+            if (resolved.special() != null) {
+                specialItemRenderer.render(entity, block, item, resolved, target.initialize());
+            } else if (model.getElements() != null) {
                 resourceModelRenderer.render(entity, block, model,
                         (index, color) -> GeneratedItemRenderer.setTintColor(resolved.tints(), index, item, color),
                         target.initialize());
@@ -43,8 +52,25 @@ final class StaticItemRenderer {
                 generatedItemRenderer.render(model, resolved.tints(), item,
                         block.getSunLightLevel(), block.getBlockLightLevel(), target.initialize());
             }
+            applyDisplayTransform(model, displayContext, target.initialize(modelStart));
         }
         target.initialize(start);
         return target.getSize() > 0;
+    }
+
+    private static void applyDisplayTransform(Model model, String context, TileModelView target) {
+        if (context == null) return;
+        Model.DisplayTransform transform = model.getDisplay().get(context);
+        if (transform == null) return;
+        float[] scale = vector(transform.getScale(), 1f, 1f, 1f);
+        float[] rotation = vector(transform.getRotation(), 0f, 0f, 0f);
+        float[] translation = vector(transform.getTranslation(), 0f, 0f, 0f);
+        target.scale(scale[0], scale[1], scale[2])
+                .rotateXYZ(rotation[0], rotation[1], rotation[2])
+                .translate(translation[0] / 16f, translation[1] / 16f, translation[2] / 16f);
+    }
+
+    private static float[] vector(float[] value, float x, float y, float z) {
+        return value != null && value.length >= 3 ? value : new float[]{x, y, z};
     }
 }

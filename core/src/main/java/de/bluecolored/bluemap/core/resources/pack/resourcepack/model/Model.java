@@ -43,6 +43,7 @@ public class Model {
 
     private @Nullable ResourcePath<Model> parent;
     private Map<String, TextureVariable> textures = new HashMap<>();
+    private Map<String, DisplayTransform> display = new HashMap<>();
     private Element @Nullable [] elements;
     @Getter(AccessLevel.NONE) private Boolean ambientocclusion;
 
@@ -106,6 +107,7 @@ public class Model {
             }
 
             parent.textures.forEach(this::applyTextureVariable);
+            parent.display.forEach(this.display::putIfAbsent);
             if (this.elements == null && parent.elements != null) {
                 this.elements = new Element[parent.elements.length];
                 for (int i = 0; i < this.elements.length; i++){
@@ -157,6 +159,14 @@ public class Model {
     public boolean isAmbientocclusion() {
         if (ambientocclusion == null) return true;
         return ambientocclusion;
+    }
+
+    @Getter
+    @SuppressWarnings("FieldMayBeFinal")
+    public static class DisplayTransform {
+        private float[] rotation = {0f, 0f, 0f};
+        private float[] translation = {0f, 0f, 0f};
+        private float[] scale = {1f, 1f, 1f};
     }
 
 }

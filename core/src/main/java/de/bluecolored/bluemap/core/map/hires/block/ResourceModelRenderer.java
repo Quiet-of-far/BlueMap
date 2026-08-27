@@ -81,6 +81,7 @@ public class ResourceModelRenderer implements BlockRenderer {
     private Color blockColor;
     private float blockColorOpacity;
     private int bannerMaterial;
+    private int playerSkinMaterial;
 
     public ResourceModelRenderer(ResourcePack resourcePack, TextureGallery textureGallery, RenderSettings renderSettings) {
         this.modelProvider = resourcePack.getModels()::get;
@@ -103,6 +104,7 @@ public class ResourceModelRenderer implements BlockRenderer {
         this.variant = variant;
         this.modelResource = variant.getModel().getResource(modelProvider);
         this.bannerMaterial = blockEntityOverlayRenderer.bannerMaterial(block);
+        this.playerSkinMaterial = blockEntityOverlayRenderer.playerSkinMaterial(block);
 
         if (this.modelResource == null) return;
 
@@ -241,7 +243,9 @@ public class ResourceModelRenderer implements BlockRenderer {
         // ####### texture
         ResourcePath<Texture> texturePath = face.getTexture().getTexturePath(modelResource.getTextures()::get);
         boolean dynamicBannerFace = usesBannerMaterial(bannerMaterial, face.getTintindex());
-        int textureId = dynamicBannerFace ? bannerMaterial : textureGallery.get(texturePath);
+        boolean dynamicPlayerSkin = playerSkinMaterial >= 0 && texturePath != null &&
+                texturePath.getValue().startsWith("entity/player/");
+        int textureId = dynamicBannerFace ? bannerMaterial : dynamicPlayerSkin ? playerSkinMaterial : textureGallery.get(texturePath);
         tileModel.setMaterialIndex(face1, textureId);
         tileModel.setMaterialIndex(face2, textureId);
 

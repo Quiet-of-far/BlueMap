@@ -28,6 +28,7 @@ import de.bluecolored.bluemap.core.logger.Logger;
 import de.bluecolored.bluemap.core.map.TextureGallery;
 import de.bluecolored.bluemap.core.map.hires.TileModelView;
 import de.bluecolored.bluemap.core.map.hires.entity.special.SpecialEntityRenderUtil;
+import de.bluecolored.bluemap.core.map.hires.entity.special.PlayerSkinResolver;
 import de.bluecolored.bluemap.core.resources.pack.resourcepack.ResourcePack;
 import de.bluecolored.bluemap.core.resources.pack.resourcepack.texture.Texture;
 import de.bluecolored.bluemap.core.util.Key;
@@ -35,6 +36,7 @@ import de.bluecolored.bluemap.core.world.BlockEntity;
 import de.bluecolored.bluemap.core.world.block.BlockNeighborhood;
 import de.bluecolored.bluemap.core.world.mca.blockentity.BannerBlockEntity;
 import de.bluecolored.bluemap.core.world.mca.blockentity.SignBlockEntity;
+import de.bluecolored.bluemap.core.world.mca.blockentity.SkullBlockEntity;
 
 import java.awt.image.BufferedImage;
 import java.util.Map;
@@ -67,10 +69,18 @@ final class BlockEntityOverlayRenderer {
 
     private final ResourcePack resourcePack;
     private final TextureGallery textureGallery;
+    private final PlayerSkinResolver playerSkinResolver;
 
     BlockEntityOverlayRenderer(ResourcePack resourcePack, TextureGallery textureGallery) {
         this.resourcePack = resourcePack;
         this.textureGallery = textureGallery;
+        this.playerSkinResolver = new PlayerSkinResolver(textureGallery);
+    }
+
+    int playerSkinMaterial(BlockNeighborhood block) {
+        if (!block.getBlockState().getId().getValue().contains("player_")) return -1;
+        if (!(block.getBlockEntity() instanceof SkullBlockEntity skull)) return -1;
+        return playerSkinResolver.material(skull.getEffectiveProfile());
     }
 
     void render(BlockNeighborhood block, TileModelView model) {
