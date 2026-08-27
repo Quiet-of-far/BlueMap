@@ -8,6 +8,9 @@ package de.bluecolored.bluemap.core.map.hires.entity.special;
 
 import de.bluecolored.bluemap.core.map.hires.ArrayTileModel;
 import de.bluecolored.bluemap.core.map.hires.TileModelView;
+import de.bluecolored.bluemap.core.resources.ResourcePath;
+import de.bluecolored.bluemap.core.resources.pack.resourcepack.model.Model;
+import de.bluecolored.bluemap.core.util.Key;
 import org.junit.jupiter.api.Test;
 
 import java.lang.reflect.Field;
@@ -23,6 +26,32 @@ class ItemFrameRendererTest {
         assertEquals(90f, ItemFrameRenderer.mapRotationDegrees((byte) 1));
         assertEquals(180f, ItemFrameRenderer.mapRotationDegrees((byte) 2));
         assertEquals(270f, ItemFrameRenderer.mapRotationDegrees((byte) 7));
+    }
+
+    @Test
+    void rotatesOrdinaryItemsInEighthTurns() {
+        assertEquals(0f, ItemFrameRenderer.itemRotationDegrees((byte) 0));
+        assertEquals(45f, ItemFrameRenderer.itemRotationDegrees((byte) 1));
+        assertEquals(315f, ItemFrameRenderer.itemRotationDegrees((byte) 7));
+        assertEquals(0f, ItemFrameRenderer.itemRotationDegrees((byte) 8));
+    }
+
+    @Test
+    void usesVanillaFrameModelsForTypeAndContents() {
+        assertEquals(new ResourcePath<Model>("minecraft:block/item_frame"),
+                ItemFrameRenderer.frameModel(Key.minecraft("item_frame"), false));
+        assertEquals(new ResourcePath<Model>("minecraft:block/item_frame_map"),
+                ItemFrameRenderer.frameModel(Key.minecraft("item_frame"), true));
+        assertEquals(new ResourcePath<Model>("minecraft:block/glow_item_frame"),
+                ItemFrameRenderer.frameModel(Key.minecraft("glow_item_frame"), false));
+        assertEquals(new ResourcePath<Model>("minecraft:block/glow_item_frame_map"),
+                ItemFrameRenderer.frameModel(Key.minecraft("glow_item_frame"), true));
+    }
+
+    @Test
+    void placesInvisibleMapsOnTheAttachmentPlane() {
+        assertEquals(0f, ItemFrameRenderer.mapDepth(true));
+        assertEquals(-1.01f / 16f, ItemFrameRenderer.mapDepth(false));
     }
 
     @Test

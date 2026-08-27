@@ -8,6 +8,7 @@ package de.bluecolored.bluemap.core.world.mca.entity.chunk;
 
 import de.bluecolored.bluemap.core.world.Entity;
 import de.bluecolored.bluemap.core.world.mca.entity.BlockDisplayEntity;
+import de.bluecolored.bluemap.core.world.mca.entity.ItemFrameEntity;
 import de.bluecolored.bluemap.core.world.mca.entity.MCAEntity;
 import de.bluecolored.bluemap.core.world.mca.region.MCARegion;
 import org.junit.jupiter.api.Test;
@@ -17,6 +18,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 class MCAEntityChunkTest {
@@ -73,6 +75,25 @@ class MCAEntityChunkTest {
             }
         }
         assertEquals(48, displays);
+    }
+
+    @Test
+    void readsLegacyInvisibleFlagsFromTheLocalMapMosaic() throws Exception {
+        Path regionPath = Path.of("5eMap/entities/r.1.0.mca");
+        if (!Files.isRegularFile(regionPath)) regionPath = Path.of("../5eMap/entities/r.1.0.mca");
+        assumeTrue(Files.isRegularFile(regionPath), "local 5eMap fixture is not available");
+
+        MCARegion<MCAEntityChunk> region = new MCARegion<>(new MCAEntityChunkLoader(), regionPath);
+        int frames = 0;
+        for (Entity entity : region.loadChunk(45, 3).getEntities()) {
+            if (!(entity instanceof ItemFrameEntity frame) || entity.getPos() == null) continue;
+            if (entity.getPos().getX() < 727d || entity.getPos().getX() > 733d ||
+                    entity.getPos().getY() < 2d || entity.getPos().getY() > 4d ||
+                    Math.abs(entity.getPos().getZ() - 57.96875d) > 0.001d) continue;
+            assertTrue(frame.isInvisible());
+            frames++;
+        }
+        assertEquals(12, frames);
     }
 
     private static MCAEntity[] entities(int count) {

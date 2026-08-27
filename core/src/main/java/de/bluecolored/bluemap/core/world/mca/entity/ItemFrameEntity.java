@@ -34,6 +34,7 @@ public class ItemFrameEntity extends MCAEntity {
     @NBTName("ItemRotation") byte itemRotation;
     @NBTName("Facing") byte legacyFacing = Byte.MIN_VALUE;
     byte facing = Byte.MIN_VALUE;
+    @NBTName("Invisible") boolean legacyInvisible;
     boolean invisible;
     boolean fixed;
 
@@ -41,5 +42,9 @@ public class ItemFrameEntity extends MCAEntity {
         if (facing != Byte.MIN_VALUE) return facing;
         if (legacyFacing != Byte.MIN_VALUE) return legacyFacing;
         return 2;
+    }
+
+    public boolean isInvisible() {
+        return legacyInvisible || invisible;
     }
 }
