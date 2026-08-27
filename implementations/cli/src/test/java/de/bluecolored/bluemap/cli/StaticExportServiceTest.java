@@ -31,6 +31,17 @@ class StaticExportServiceTest {
     }
 
     @Test
+    void keepsCaveCullingEnabledForCompatibleRequests() {
+        var compatible = new StaticExportService.Request(Path.of("world"), Path.of("output"), "1.21.6",
+                null, Set.of(), StaticExportService.Target.GENERIC, 4, false);
+        var disabled = new StaticExportService.Request(Path.of("world"), Path.of("output"), "1.21.6",
+                null, Set.of(), StaticExportService.Target.GENERIC, 4, false, false);
+
+        assertTrue(compatible.caveCulling());
+        assertEquals(false, disabled.caveCulling());
+    }
+
+    @Test
     void calculatesReportDataSizesInParallelWithoutChangingTotals(@TempDir Path root) throws Exception {
         BrotliCompression.register();
         Compression brotli = Compression.REGISTRY.get(BrotliCompression.KEY);

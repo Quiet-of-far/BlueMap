@@ -57,10 +57,15 @@ public final class StaticExportService {
     public enum Target { GENERIC, GITHUB_PAGES, CLOUDFLARE_PAGES }
 
     public record Request(Path world, Path output, String minecraftVersion, Path config,
-                          Set<Key> dimensions, Target target, int threads, boolean force) {
+                          Set<Key> dimensions, Target target, int threads, boolean caveCulling, boolean force) {
+        public Request(Path world, Path output, String minecraftVersion, Path config,
+                       Set<Key> dimensions, Target target, int threads, boolean force) {
+            this(world, output, minecraftVersion, config, dimensions, target, threads, true, force);
+        }
+
         public Request(Path world, Path output, String minecraftVersion, Path config,
                        Set<Key> dimensions, Target target, boolean force) {
-            this(world, output, minecraftVersion, config, dimensions, target, 0, force);
+            this(world, output, minecraftVersion, config, dimensions, target, 0, true, force);
         }
     }
 
@@ -112,6 +117,8 @@ public final class StaticExportService {
                     .defaultWebroot(staging)
                     .autoConfigWorlds(worlds)
                     .build();
+            if (!request.caveCulling())
+                configs.getMapConfigs().values().forEach(map -> map.setCaveCulling(false));
             configs.getWebappConfig().setDataCompression("brotli");
             configs.getWebappConfig().setStaticExport(true);
 

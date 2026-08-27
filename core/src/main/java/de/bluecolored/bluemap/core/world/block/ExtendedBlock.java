@@ -164,7 +164,7 @@ public class ExtendedBlock implements BlockAccess {
     }
 
     public boolean isRemoveIfCave() {
-        if (!caveRemovalEnabled) return false;
+        if (!caveRemovalEnabled || !renderSettings.isCaveCullingEnabled()) return false;
         if (!isCaveCalculated) {
             isCave = getY() < renderSettings.getRemoveCavesBelowY() &&
                     (

@@ -79,6 +79,7 @@ final class StaticExportCommand {
                 dimensions,
                 target,
                 threads,
+                !command.hasOption("no-cave-culling"),
                 command.hasOption("force")
         ));
     }
@@ -96,6 +97,7 @@ final class StaticExportCommand {
         options.addOption(Option.builder().longOpt("dimensions").hasArg().argName("id,id,...").build());
         options.addOption(Option.builder().longOpt("target").hasArg().argName("generic|github-pages|cloudflare-pages").build());
         options.addOption(Option.builder().longOpt("threads").hasArg().argName("n").build());
+        options.addOption(Option.builder().longOpt("no-cave-culling").build());
         options.addOption(Option.builder().longOpt("force").build());
         options.addOption(Option.builder("h").longOpt("help").build());
         return options;

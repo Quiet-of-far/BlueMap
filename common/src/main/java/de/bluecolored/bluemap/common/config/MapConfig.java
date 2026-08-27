@@ -72,6 +72,7 @@ public class MapConfig implements MapSettings {
     private float skyLight = 1;
 
     private int removeCavesBelowY = 55;
+    private boolean caveCulling = true;
     private int caveDetectionOceanFloor = 10000;
     private boolean caveDetectionUsesBlockLight = false;
 
@@ -93,6 +94,10 @@ public class MapConfig implements MapSettings {
     private String storage = "file";
 
     private boolean ignoreMissingLightData = false;
+
+    public void setCaveCulling(boolean caveCulling) {
+        this.caveCulling = caveCulling;
+    }
 
     @Nullable private ConfigurationNode markerSets = null;
 

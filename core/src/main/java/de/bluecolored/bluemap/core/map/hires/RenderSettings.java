@@ -32,6 +32,11 @@ import java.util.function.Predicate;
 
 public interface RenderSettings {
 
+    /** Whether skylight based cave/interior face removal is enabled. */
+    default boolean isCaveCullingEnabled() {
+        return true;
+    }
+
     /**
      * The y-level below which "caves" will not be rendered
      */
