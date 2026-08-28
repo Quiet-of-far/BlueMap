@@ -47,19 +47,22 @@ public class BlockDisplayRenderer implements EntityRenderer {
     public void render(Entity entity, BlockNeighborhood block, Part part, TileModelView model) {
         if (!(entity instanceof BlockDisplayEntity display)) return;
         int start = model.getTileModel().size();
-        renderer.render(block, display.getBlockState(), model, new Color());
-        makeDoubleSided(model, start);
-        model.initialize(start);
-        display.applyTransformation(model);
+        int skyLight = display.skyLight(block.getSunLightLevel());
+        int blockLight = display.blockLight(block.getBlockLightLevel());
+        block.setIndependentModelLighting(skyLight, blockLight);
+        try {
+            renderer.render(block, display.getBlockState(), model, new Color());
+        } finally {
+            block.clearIndependentModelLighting();
+        }
+        applyDisplayTransformation(display, model, start);
     }
 
-    static void makeDoubleSided(TileModelView view, int start) {
-        var model = view.getTileModel();
-        int count = model.size() - start;
-        int reverseStart = model.add(count);
-        for (int i = 0; i < count; i++) {
-            model.copyFace(start + i, reverseStart + i);
-            model.invertOrientation(reverseStart + i);
-        }
+    static void applyDisplayTransformation(BlockDisplayEntity display, TileModelView model, int start) {
+        model.initialize(start);
+        display.applyTransformation(model);
+        // A mirrored transformation flips triangle winding. Correct the
+        // winding once instead of emitting an overlapping reverse triangle.
+        if (display.hasMirroredTransformation()) model.invertOrientation();
     }
 }

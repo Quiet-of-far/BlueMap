@@ -38,6 +38,9 @@ public class BlockNeighborhood extends ExtendedBlock {
 
     private int thisIndex = -1;
     private boolean modelFaceCullingEnabled = true;
+    private boolean independentModelLighting;
+    private int independentSkyLight;
+    private int independentBlockLight;
 
     public BlockNeighborhood(BlockAccess blockAccess, ResourcePack resourcePack, RenderSettings renderSettings, DimensionType dimensionType) {
         super(blockAccess, resourcePack, renderSettings, dimensionType);
@@ -75,6 +78,32 @@ public class BlockNeighborhood extends ExtendedBlock {
 
     public boolean isModelFaceCullingEnabled() {
         return modelFaceCullingEnabled;
+    }
+
+    /**
+     * Makes a resource model use one stable light value instead of sampling
+     * unrelated neighboring world blocks. Used by independent block displays.
+     */
+    public void setIndependentModelLighting(int skyLight, int blockLight) {
+        this.independentModelLighting = true;
+        this.independentSkyLight = Math.max(0, Math.min(15, skyLight));
+        this.independentBlockLight = Math.max(0, Math.min(15, blockLight));
+    }
+
+    public void clearIndependentModelLighting() {
+        this.independentModelLighting = false;
+    }
+
+    public boolean isIndependentModelLighting() {
+        return independentModelLighting;
+    }
+
+    public int getIndependentSkyLight() {
+        return independentSkyLight;
+    }
+
+    public int getIndependentBlockLight() {
+        return independentBlockLight;
     }
 
     private ExtendedBlock getBlock(int x, int y, int z) {

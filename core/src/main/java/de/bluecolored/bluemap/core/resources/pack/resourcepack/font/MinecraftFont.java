@@ -6,6 +6,8 @@
  */
 package de.bluecolored.bluemap.core.resources.pack.resourcepack.font;
 
+import de.bluecolored.bluemap.core.logger.Logger;
+
 import java.awt.image.BufferedImage;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -19,13 +21,15 @@ public final class MinecraftFont {
     private static final Glyph MISSING = missingGlyph();
 
     private final Map<Integer, Glyph> glyphs;
+    private final boolean warnMissingGlyphs;
 
-    MinecraftFont(Map<Integer, Glyph> glyphs) {
+    MinecraftFont(Map<Integer, Glyph> glyphs, boolean warnMissingGlyphs) {
         this.glyphs = Map.copyOf(glyphs);
+        this.warnMissingGlyphs = warnMissingGlyphs;
     }
 
     public static MinecraftFont missingOnly() {
-        return new MinecraftFont(Map.of());
+        return new MinecraftFont(Map.of(), false);
     }
 
     public Raster renderText(String text, int maxWidth, int foreground, int background,
@@ -122,7 +126,14 @@ public final class MinecraftFont {
     }
 
     private Glyph glyph(int codePoint) {
-        return glyphs.getOrDefault(codePoint, MISSING);
+        Glyph glyph = glyphs.get(codePoint);
+        if (glyph != null) return glyph;
+        if (warnMissingGlyphs) {
+            String hex = Integer.toHexString(codePoint).toUpperCase(java.util.Locale.ROOT);
+            Logger.global.noFloodWarning("missing-font-glyph-" + hex,
+                    "Minecraft default font has no glyph for U+" + hex);
+        }
+        return MISSING;
     }
 
     private static BufferedImage image(int logicalWidth, int logicalHeight, int background) {
@@ -226,7 +237,7 @@ public final class MinecraftFont {
         }
 
         MinecraftFont build() {
-            return new MinecraftFont(glyphs);
+            return new MinecraftFont(glyphs, true);
         }
     }
 }

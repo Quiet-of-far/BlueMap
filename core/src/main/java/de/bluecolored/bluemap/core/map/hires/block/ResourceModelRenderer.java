@@ -193,12 +193,17 @@ public class ResourceModelRenderer implements BlockRenderer {
         Vector3i faceDirVector = faceDir.toVector();
 
         // light calculation
-        ExtendedBlock facedBlockNeighbor = getRotationRelativeBlock(faceDir);
         LightData blockLightData = block.getLightData();
-        LightData facedLightData = facedBlockNeighbor.getLightData();
-
-        int sunLight = Math.max(blockLightData.getSkyLight(), facedLightData.getSkyLight());
-        int blockLight = Math.max(blockLightData.getBlockLight(), facedLightData.getBlockLight());
+        int sunLight;
+        int blockLight;
+        if (block.isIndependentModelLighting()) {
+            sunLight = block.getIndependentSkyLight();
+            blockLight = block.getIndependentBlockLight();
+        } else {
+            LightData facedLightData = getRotationRelativeBlock(faceDir).getLightData();
+            sunLight = Math.max(blockLightData.getSkyLight(), facedLightData.getSkyLight());
+            blockLight = Math.max(blockLightData.getBlockLight(), facedLightData.getBlockLight());
+        }
 
         // filter out faces that are in a "cave" that should not be rendered
         if (
@@ -316,7 +321,7 @@ public class ResourceModelRenderer implements BlockRenderer {
 
         // ######## AO
         float ao0 = 1f, ao1 = 1f, ao2 = 1f, ao3 = 1f;
-        if (modelResource.isAmbientocclusion()){
+        if (modelResource.isAmbientocclusion() && !block.isIndependentModelLighting()){
             ao0 = testAo(c0, faceDir);
             ao1 = testAo(c1, faceDir);
             ao2 = testAo(c2, faceDir);

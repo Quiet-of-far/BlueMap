@@ -50,12 +50,13 @@ class StaticExportServiceTest {
         writeBrotli(root.resolve("first.prbm.br"), first, brotli);
         writeBrotli(root.resolve("second.json.br"), second, brotli);
 
-        StaticExportService.writeReport(root, StaticExportService.Target.GENERIC, Set.of("map"), 4);
+        StaticExportService.writeReport(root, StaticExportService.Target.GENERIC, Set.of("map"), 4, false);
 
         String report = Files.readString(root.resolve("export-report.json"));
         assertTrue(report.contains("\"rawBytes\": " + (first.length + second.length)));
         assertTrue(report.contains("\"gzipBaselineBytes\": " + (gzipSize(first) + gzipSize(second))));
         assertTrue(report.contains("\"files\": 2"));
+        assertTrue(report.contains("\"caveCulling\": false"));
     }
 
     private static void writeBrotli(Path path, byte[] value, Compression compression) throws Exception {

@@ -128,7 +128,7 @@ public final class StaticExportService {
             Map<String, BmMap> maps = blueMap.getOrLoadMaps(id -> true);
             renderAll(blueMap, maps);
             finalizeStaticFiles(staging, maps.keySet(), request.target());
-            writeReport(staging, request.target(), maps.keySet(), renderThreads);
+            writeReport(staging, request.target(), maps.keySet(), renderThreads, request.caveCulling());
             publish(staging, output, request.force());
             published = true;
         } finally {
@@ -204,6 +204,11 @@ public final class StaticExportService {
     }
 
     static void writeReport(Path root, Target target, Set<String> maps, int threads) throws IOException {
+        writeReport(root, target, maps, threads, true);
+    }
+
+    static void writeReport(Path root, Target target, Set<String> maps, int threads,
+                            boolean caveCulling) throws IOException {
         long files;
         long bytes;
         long largest;
@@ -263,6 +268,7 @@ public final class StaticExportService {
         report.put("generatedAt", Instant.now().toString());
         report.put("target", target.name().toLowerCase(Locale.ROOT));
         report.put("maps", maps);
+        report.put("caveCulling", caveCulling);
         report.put("files", files);
         report.put("bytes", bytes);
         report.put("dataSize", Map.of(

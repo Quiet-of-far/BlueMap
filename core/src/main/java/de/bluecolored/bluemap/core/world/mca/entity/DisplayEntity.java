@@ -41,6 +41,12 @@ public class DisplayEntity extends MCAEntity {
         model.transform(createTransformationMatrix());
     }
 
+    public boolean hasMirroredTransformation() {
+        Transformation t = transformation == null ? new Transformation() : transformation;
+        float[] scale = vector(t.scale, 1f, 1f, 1f);
+        return scale[0] * scale[1] * scale[2] < -1e-7f;
+    }
+
     MatrixM4f createTransformationMatrix() {
         Transformation t = transformation == null ? new Transformation() : transformation;
         float[] translation = vector(t.translation, 0f, 0f, 0f);

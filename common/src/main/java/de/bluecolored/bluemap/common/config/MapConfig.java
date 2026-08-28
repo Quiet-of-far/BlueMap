@@ -99,6 +99,11 @@ public class MapConfig implements MapSettings {
         this.caveCulling = caveCulling;
     }
 
+    @Override
+    public boolean isCaveCullingEnabled() {
+        return caveCulling;
+    }
+
     @Nullable private ConfigurationNode markerSets = null;
 
     // hidden config fields
