@@ -29,21 +29,20 @@ import com.google.gson.JsonParser;
 import de.bluecolored.bluemap.core.map.TextureGallery;
 import de.bluecolored.bluemap.core.map.hires.TileModel;
 import de.bluecolored.bluemap.core.map.hires.TileModelView;
+import de.bluecolored.bluemap.core.resources.pack.resourcepack.font.MinecraftFont;
 import de.bluecolored.bluemap.core.resources.pack.resourcepack.texture.Texture;
 import de.bluecolored.bluemap.core.util.Key;
 
-import java.awt.*;
-import java.awt.font.TextAttribute;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.nio.ByteBuffer;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
-import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 
 public final class SpecialEntityRenderUtil {
+
+    private static final MinecraftFont FALLBACK_FONT = MinecraftFont.missingOnly();
 
     private SpecialEntityRenderUtil() {}
 
@@ -220,101 +219,25 @@ public final class SpecialEntityRenderUtil {
     }
 
     public static BufferedImage renderText(String text, int maxWidth, int foreground, int background, boolean shadow, int alignment) {
-        // Vanilla uses a 9 px font and advances text-display lines by 10 px.
-        Font font = displayableFont(text, 9);
-        BufferedImage measureImage = new BufferedImage(1, 1, BufferedImage.TYPE_INT_ARGB);
-        Graphics2D measureGraphics = measureImage.createGraphics();
-        FontMetrics metrics = measureGraphics.getFontMetrics(font);
-        int widthLimit = Math.max(16, maxWidth);
-        List<String> lines = wrap(text, metrics, widthLimit);
-        int width = Math.max(1, Math.min(widthLimit, lines.stream().mapToInt(metrics::stringWidth).max().orElse(1)) + 2);
-        int height = Math.max(1, lines.size() * 10);
-        measureGraphics.dispose();
-        BufferedImage image = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
-        Graphics2D graphics = image.createGraphics();
-        graphics.setComposite(AlphaComposite.Src);
-        graphics.setColor(new java.awt.Color(background, true));
-        graphics.fillRect(0, 0, width, height);
-        graphics.setFont(font);
-        for (int lineIndex = 0; lineIndex < lines.size(); lineIndex++) {
-            String line = lines.get(lineIndex);
-            int lineWidth = metrics.stringWidth(line);
-            int x = alignment < 0 ? 1 : alignment > 0 ? width - lineWidth - 1 : (width - lineWidth) / 2;
-            int y = lineIndex * 10 + Math.max(0, (10 - metrics.getHeight()) / 2) + metrics.getAscent();
-            if (shadow) {
-                graphics.setColor(new java.awt.Color(0xA0000000, true));
-                graphics.drawString(line, x + 1, y + 1);
-            }
-            graphics.setColor(new java.awt.Color(foreground, true));
-            graphics.drawString(line, x, y);
-        }
-        graphics.dispose();
-        return image;
+        return renderText(FALLBACK_FONT, text, maxWidth, foreground, background, shadow, alignment).image();
+    }
+
+    public static MinecraftFont.Raster renderText(MinecraftFont font, String text, int maxWidth,
+                                                   int foreground, int background, boolean shadow,
+                                                   int alignment) {
+        return font.renderText(text, maxWidth, foreground, background, shadow, alignment);
     }
 
     public static BufferedImage renderSignText(List<?> components, int foreground, int background, boolean glowing, int alignment) {
+        return renderSignText(FALLBACK_FONT, components, foreground, background, glowing, alignment);
+    }
+
+    public static BufferedImage renderSignText(MinecraftFont font, List<?> components, int foreground,
+                                               int background, boolean glowing, int alignment) {
         List<String> lines = components.stream()
                 .limit(4)
                 .map(SpecialEntityRenderUtil::plainText)
                 .toList();
-        String allText = String.join("", lines);
-        Font font = displayableFont(allText, 10).deriveFont(Map.of(TextAttribute.KERNING, TextAttribute.KERNING_ON));
-        int width = 96, height = 48, lineHeight = 10;
-        BufferedImage image = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
-        Graphics2D graphics = image.createGraphics();
-        graphics.setComposite(AlphaComposite.Src);
-        graphics.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_OFF);
-        graphics.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_OFF);
-        graphics.setColor(new java.awt.Color(background, true));
-        graphics.fillRect(0, 0, width, height);
-        graphics.setFont(font);
-        FontMetrics metrics = graphics.getFontMetrics();
-        int top = (height - lineHeight * 4) / 2;
-        for (int i = 0; i < 4; i++) {
-            String line = i < lines.size() ? lines.get(i) : "";
-            int lineWidth = metrics.stringWidth(line);
-            int x = alignment < 0 ? 3 : alignment > 0 ? width - lineWidth - 3 : (width - lineWidth) / 2;
-            int y = top + i * lineHeight + metrics.getAscent();
-            if (glowing && !line.isEmpty()) {
-                graphics.setColor(new java.awt.Color(0xA0000000, true));
-                graphics.drawString(line, x - 1, y);
-                graphics.drawString(line, x + 1, y);
-                graphics.drawString(line, x, y - 1);
-                graphics.drawString(line, x, y + 1);
-            }
-            graphics.setColor(new java.awt.Color(foreground, true));
-            graphics.drawString(line, x, y);
-        }
-        graphics.dispose();
-        return image;
-    }
-
-    private static Font displayableFont(String text, int size) {
-        String[] candidates = {"Noto Sans CJK SC", "Microsoft YaHei", "PingFang SC", Font.SANS_SERIF};
-        for (String candidate : candidates) {
-            Font font = new Font(candidate, Font.PLAIN, size);
-            if (font.canDisplayUpTo(text) < 0) return font;
-        }
-        return new Font(Font.SANS_SERIF, Font.PLAIN, size);
-    }
-
-    private static List<String> wrap(String text, FontMetrics metrics, int maxWidth) {
-        List<String> result = new ArrayList<>();
-        for (String sourceLine : text.split("\\R", -1)) {
-            if (sourceLine.isEmpty()) { result.add(""); continue; }
-            StringBuilder line = new StringBuilder();
-            for (int offset = 0; offset < sourceLine.length();) {
-                int codePoint = sourceLine.codePointAt(offset);
-                String candidate = line.toString() + new String(Character.toChars(codePoint));
-                if (!line.isEmpty() && metrics.stringWidth(candidate) > maxWidth) {
-                    result.add(line.toString());
-                    line.setLength(0);
-                }
-                line.appendCodePoint(codePoint);
-                offset += Character.charCount(codePoint);
-            }
-            result.add(line.toString());
-        }
-        return result.isEmpty() ? List.of("") : result;
+        return font.renderSign(lines, foreground, background, glowing, alignment);
     }
 }

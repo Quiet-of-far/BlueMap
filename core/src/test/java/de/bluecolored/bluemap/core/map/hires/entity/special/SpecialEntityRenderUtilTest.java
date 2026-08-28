@@ -11,6 +11,8 @@ import org.junit.jupiter.api.Test;
 import java.awt.image.BufferedImage;
 import java.util.List;
 
+import de.bluecolored.bluemap.core.resources.pack.resourcepack.font.MinecraftFont;
+
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -23,8 +25,8 @@ class SpecialEntityRenderUtilTest {
                 0xff000000, 0x00000000, false, 0
         );
 
-        assertEquals(96, image.getWidth());
-        assertEquals(48, image.getHeight());
+        assertEquals(96 * MinecraftFont.RASTER_SCALE, image.getWidth());
+        assertEquals(48 * MinecraftFont.RASTER_SCALE, image.getHeight());
 
         boolean hasText = false;
         for (int y = 0; y < image.getHeight() && !hasText; y++) {

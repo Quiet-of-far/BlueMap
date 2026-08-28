@@ -30,6 +30,7 @@ import de.bluecolored.bluemap.core.map.hires.TileModelView;
 import de.bluecolored.bluemap.core.map.hires.entity.special.SpecialEntityRenderUtil;
 import de.bluecolored.bluemap.core.map.hires.entity.special.PlayerSkinResolver;
 import de.bluecolored.bluemap.core.resources.pack.resourcepack.ResourcePack;
+import de.bluecolored.bluemap.core.resources.pack.resourcepack.font.MinecraftFont;
 import de.bluecolored.bluemap.core.resources.pack.resourcepack.texture.Texture;
 import de.bluecolored.bluemap.core.util.Key;
 import de.bluecolored.bluemap.core.world.BlockEntity;
@@ -70,11 +71,13 @@ final class BlockEntityOverlayRenderer {
     private final ResourcePack resourcePack;
     private final TextureGallery textureGallery;
     private final PlayerSkinResolver playerSkinResolver;
+    private final MinecraftFont font;
 
     BlockEntityOverlayRenderer(ResourcePack resourcePack, TextureGallery textureGallery) {
         this.resourcePack = resourcePack;
         this.textureGallery = textureGallery;
         this.playerSkinResolver = new PlayerSkinResolver(textureGallery);
+        this.font = resourcePack.getFonts().getDefault();
     }
 
     int playerSkinMaterial(BlockNeighborhood block) {
@@ -140,7 +143,7 @@ final class BlockEntityOverlayRenderer {
     private BufferedImage signTexture(SignBlockEntity.TextData data) {
         int rgb = dyeColor(data.getColor());
         int foreground = 0xff000000 | rgb;
-        return SpecialEntityRenderUtil.renderSignText(data.getMessages(), foreground, 0x00000000,
+        return SpecialEntityRenderUtil.renderSignText(font, data.getMessages(), foreground, 0x00000000,
                 data.isHasGlowingText(), 0);
     }
 

@@ -43,8 +43,12 @@ import lombok.RequiredArgsConstructor;
 import org.jetbrains.annotations.Nullable;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.io.OutputStream;
 import java.io.Reader;
+import java.net.URI;
+import java.net.URISyntaxException;
+import java.net.URLConnection;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.FileSystem;
 import java.nio.file.FileSystems;
@@ -54,6 +58,7 @@ import java.security.DigestInputStream;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.Arrays;
+import java.util.Map;
 import java.util.zip.ZipException;
 
 @Getter
@@ -73,6 +78,7 @@ public class MinecraftVersion {
 
     private final Path dataPack;
     private final PackVersion dataPackVersion;
+    private final @Nullable Path fontResourcePack;
 
     @Override
     public boolean equals(Object o) {
@@ -90,6 +96,7 @@ public class MinecraftVersion {
     public static MinecraftVersion load(@Nullable String id, Path dataRoot, boolean allowDownload) throws IOException {
         Path resourcePack;
         Path dataPack;
+        Path fontResourcePack = null;
 
         try {
             VersionManifest manifest = VersionManifest.getOrFetch();
@@ -110,6 +117,16 @@ public class MinecraftVersion {
                 if (!Files.exists(dataPack)) download(dataPackVersion, dataPack);
             }
 
+            Path fontRoot = dataRoot.resolve("minecraft-font-assets-" + resourcePackVersion.getId());
+            if (allowDownload) {
+                try {
+                    downloadFontAssets(resourcePackVersion, dataRoot, fontRoot);
+                } catch (IOException exception) {
+                    Logger.global.logWarning("Failed to download Minecraft font assets: " + exception);
+                }
+            }
+            if (Files.isDirectory(fontRoot)) fontResourcePack = fontRoot;
+
         } catch (IOException ex) {
             if (id == null) throw ex;
 
@@ -117,6 +134,8 @@ public class MinecraftVersion {
 
             resourcePack = dataRoot.resolve(getClientVersionFileName(id));
             dataPack = resourcePack;
+            Path fontRoot = dataRoot.resolve("minecraft-font-assets-" + id);
+            if (Files.isDirectory(fontRoot)) fontResourcePack = fontRoot;
         }
 
         if (!Files.exists(resourcePack)) throw new IOException("Resource-File missing: " + resourcePack);
@@ -129,7 +148,8 @@ public class MinecraftVersion {
             return new MinecraftVersion(
                     id,
                     resourcePack, resourcePackVersionInfo.getPackVersion().getResource(),
-                    dataPack, dataPackVersionInfo.getPackVersion().getData()
+                    dataPack, dataPackVersionInfo.getPackVersion().getData(),
+                    fontResourcePack
             );
         } catch (IOException ex) {
             // If something went wrong with reading the resource-files, delete them so they will be re-downloaded on the next try.
@@ -140,6 +160,68 @@ public class MinecraftVersion {
             throw ex;
         }
 
+    }
+
+    private static void downloadFontAssets(VersionManifest.Version version, Path dataRoot,
+                                           Path fontRoot) throws IOException {
+        VersionManifest.AssetIndexInfo info = version.fetchDetail().getAssetIndex();
+        if (info == null) return;
+        Path indexFile = dataRoot.resolve("minecraft-asset-index-" + info.getId() + ".json");
+        downloadVerified(info.getUrl(), info.getSha1(), indexFile);
+        VersionManifest.AssetIndex index;
+        try (Reader reader = Files.newBufferedReader(indexFile, StandardCharsets.UTF_8)) {
+            index = GSON.fromJson(reader, VersionManifest.AssetIndex.class);
+        }
+        if (index == null) return;
+
+        Path assetsRoot = fontRoot.resolve("assets").toAbsolutePath().normalize();
+        for (Map.Entry<String, VersionManifest.AssetObject> entry : index.getObjects().entrySet()) {
+            String name = entry.getKey();
+            if (!name.startsWith("minecraft/font/") ||
+                    !(name.endsWith(".json") || name.endsWith(".zip"))) continue;
+            VersionManifest.AssetObject object = entry.getValue();
+            String hash = object.getHash();
+            if (hash == null || hash.length() < 2) continue;
+            Path target = assetsRoot.resolve(name).normalize();
+            if (!target.startsWith(assetsRoot)) throw new IOException("Invalid asset path: " + name);
+            String url = "https://resources.download.minecraft.net/" +
+                    hash.substring(0, 2) + "/" + hash;
+            downloadVerified(url, hash, target);
+        }
+    }
+
+    private static void downloadVerified(String url, String sha1, Path file) throws IOException {
+        if (Files.isRegularFile(file) && matchesSha1(file, sha1)) return;
+        Logger.global.logInfo("Downloading '" + url + "' to '" + file + "'...");
+        FileHelper.createDirectories(file.toAbsolutePath().normalize().getParent());
+        Path unverified = file.resolveSibling(file.getFileName() + ".unverified");
+        try {
+            URLConnection connection = new URI(url).toURL().openConnection();
+            connection.setConnectTimeout(10000);
+            connection.setReadTimeout(10000);
+            try (InputStream raw = connection.getInputStream();
+                 DigestInputStream in = new DigestInputStream(raw, MessageDigest.getInstance("SHA-1"));
+                 OutputStream out = Files.newOutputStream(unverified)) {
+                in.transferTo(out);
+                if (!Arrays.equals(in.getMessageDigest().digest(), hexStringToByteArray(sha1)))
+                    throw new IOException("SHA-1 of the downloaded file does not match: " + file);
+            }
+            FileHelper.atomicMove(unverified, file);
+        } catch (NoSuchAlgorithmException | URISyntaxException exception) {
+            throw new IOException(exception);
+        } finally {
+            Files.deleteIfExists(unverified);
+        }
+    }
+
+    private static boolean matchesSha1(Path file, String sha1) throws IOException {
+        try (InputStream raw = Files.newInputStream(file);
+             DigestInputStream in = new DigestInputStream(raw, MessageDigest.getInstance("SHA-1"))) {
+            in.transferTo(OutputStream.nullOutputStream());
+            return Arrays.equals(in.getMessageDigest().digest(), hexStringToByteArray(sha1));
+        } catch (NoSuchAlgorithmException exception) {
+            throw new IOException(exception);
+        }
     }
 
     private static void download(VersionManifest.Version version, Path file) throws IOException {

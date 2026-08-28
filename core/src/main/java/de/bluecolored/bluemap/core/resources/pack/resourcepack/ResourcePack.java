@@ -39,6 +39,7 @@ import de.bluecolored.bluemap.core.resources.pack.ResourcePool;
 import de.bluecolored.bluemap.core.resources.pack.resourcepack.atlas.Atlas;
 import de.bluecolored.bluemap.core.resources.pack.resourcepack.blockstate.BlockState;
 import de.bluecolored.bluemap.core.resources.pack.resourcepack.entitystate.EntityState;
+import de.bluecolored.bluemap.core.resources.pack.resourcepack.font.FontRegistry;
 import de.bluecolored.bluemap.core.resources.pack.resourcepack.model.Model;
 import de.bluecolored.bluemap.core.resources.pack.resourcepack.model.TextureVariable;
 import de.bluecolored.bluemap.core.resources.pack.resourcepack.texture.ColorMap;
@@ -83,6 +84,7 @@ public class ResourcePack extends Pack {
     @Getter private final ResourcePool<PaintingVariant> paintingVariants;
     @Getter private final ResourcePool<Texture> textures;
     @Getter private final ResourcePool<ColorMap> colormaps;
+    @Getter private final FontRegistry fonts;
 
     private final BlockColorsConfig blockColorsConfig;
     private final BlockPropertiesConfig blockPropertiesConfig;
@@ -103,6 +105,7 @@ public class ResourcePack extends Pack {
         this.paintingVariants = new ResourcePool<>();
         this.textures = new ResourcePool<>();
         this.colormaps = new ResourcePool<>();
+        this.fonts = new FontRegistry();
 
         this.blockColorsConfig = new BlockColorsConfig();
         this.blockPropertiesConfig = new BlockPropertiesConfig();
@@ -165,6 +168,15 @@ public class ResourcePack extends Pack {
         try {
             // do those in parallel
             CompletableFuture.allOf(
+
+                    // load font definitions and their raw bitmap/unihex files
+                    CompletableFuture.runAsync(() -> {
+                        try {
+                            fonts.loadRoot(root);
+                        } catch (IOException exception) {
+                            throw new RuntimeException(exception);
+                        }
+                    }, BlueMap.THREAD_POOL),
 
                     // load atlases
                     CompletableFuture.runAsync(() -> {

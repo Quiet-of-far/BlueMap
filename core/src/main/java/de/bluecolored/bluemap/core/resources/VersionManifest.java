@@ -144,6 +144,27 @@ public class VersionManifest {
         private String id;
         private String type;
         private Downloads downloads;
+        private AssetIndexInfo assetIndex;
+    }
+
+    @Getter
+    public static class AssetIndexInfo {
+        private String id;
+        private String url;
+        private long size;
+        private long totalSize;
+        private String sha1;
+    }
+
+    @Getter
+    public static class AssetIndex {
+        private Map<String, AssetObject> objects = new HashMap<>();
+    }
+
+    @Getter
+    public static class AssetObject {
+        private String hash;
+        private long size;
     }
 
     @Getter

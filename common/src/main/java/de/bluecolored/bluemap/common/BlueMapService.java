@@ -295,6 +295,8 @@ public class BlueMapService implements Closeable {
             if (Thread.interrupted()) throw new InterruptedException();
 
             Deque<Path> packRoots = getPackRoots();
+            if (minecraftVersion.getFontResourcePack() != null)
+                packRoots.addLast(minecraftVersion.getFontResourcePack());
             packRoots.addLast(vanillaResourcePack);
 
             try {

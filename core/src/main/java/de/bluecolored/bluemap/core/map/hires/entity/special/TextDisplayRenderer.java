@@ -30,6 +30,7 @@ import de.bluecolored.bluemap.core.map.hires.TileModelView;
 import de.bluecolored.bluemap.core.map.hires.entity.EntityRenderer;
 import de.bluecolored.bluemap.core.resources.pack.resourcepack.ResourcePack;
 import de.bluecolored.bluemap.core.resources.pack.resourcepack.entitystate.Part;
+import de.bluecolored.bluemap.core.resources.pack.resourcepack.font.MinecraftFont;
 import de.bluecolored.bluemap.core.world.Entity;
 import de.bluecolored.bluemap.core.world.block.BlockNeighborhood;
 import de.bluecolored.bluemap.core.world.mca.entity.TextDisplayEntity;
@@ -38,9 +39,11 @@ import java.awt.image.BufferedImage;
 
 public class TextDisplayRenderer implements EntityRenderer {
     private final TextureGallery textureGallery;
+    private final MinecraftFont font;
 
     public TextDisplayRenderer(ResourcePack resourcePack, TextureGallery textureGallery, RenderSettings renderSettings) {
         this.textureGallery = textureGallery;
+        this.font = resourcePack.getFonts().getDefault();
     }
 
     @Override
@@ -52,12 +55,13 @@ public class TextDisplayRenderer implements EntityRenderer {
         int background = display.usesDefaultBackground() ? 0x40000000 : display.getBackground();
         int alignment = display.isLeftAligned() ? -1 : display.isRightAligned() ? 1 : 0;
         try {
-            BufferedImage image = SpecialEntityRenderUtil.renderText(text, display.getLineWidth(), foreground,
-                    background, display.isShadowed(), alignment);
+            MinecraftFont.Raster raster = SpecialEntityRenderUtil.renderText(font, text,
+                    display.getLineWidth(), foreground, background, display.isShadowed(), alignment);
+            BufferedImage image = raster.image();
             int material = SpecialEntityRenderUtil.registerTexture(textureGallery, "text", image);
             float scale = 0.025f;
-            float width = image.getWidth() * scale;
-            float height = image.getHeight() * scale;
+            float width = raster.logicalWidth() * scale;
+            float height = raster.logicalHeight() * scale;
             int sky = display.skyLight(block.getSunLightLevel());
             int light = display.blockLight(block.getBlockLightLevel());
             SpecialEntityRenderUtil.addDoubleSidedQuad(model, material, -width / 2f, -height / 2f,
