@@ -30,37 +30,40 @@ If installed as a Plugin/Mod, BlueMap **renders asynchronously** to your Minecra
 This means at no time it will block your server-thread directly. 
 So as long as your CPU is not fully utilized, your server should not be slowed down while BlueMap is rendering.
 
-## What ReBlueMap adds
-
-ReBlueMap is an extended BlueMap build focused on producing a more complete, portable snapshot of a world. In addition
-to the upstream BlueMap features, this project adds:
+## What this project adds / 本项目新增内容
 
 - **Static entity rendering:** saved entities, all three display-entity types, nested passengers, item frames and their
   items or maps, paintings, player heads and skins are included in rendered tiles. Display transformations, persistent
-  item components, custom models and version-dependent NBT formats are handled where available.
+  item components, custom models and version-dependent NBT formats are handled where available.<br>
+  **静态实体渲染：** 将存档中的实体、全部三种展示实体、嵌套乘客、物品展示框及其中的物品或地图、画、玩家头颅及其皮肤渲染到地图瓦片中；并尽可能兼容展示变换、持久化物品组件、自定义模型以及不同版本的 NBT 格式。
 - **World decorations:** sign text, hanging signs, banner colours and pattern layers (including namespaced data-pack
-  patterns), map data and custom painting variants are rendered as part of the exported world.
+  patterns), map data and custom painting variants are rendered as part of the exported world.<br>
+  **世界装饰渲染：** 导出世界时同时渲染告示牌文字、悬挂告示牌、旗帜颜色与图案层（包括带命名空间的数据包图案）、地图数据和自定义画变体。
 - **One-shot offline export:** the CLI can render a save without a Minecraft server and publish a self-contained static
   website suitable for a normal web server, GitHub Pages or Cloudflare Pages. Map views, dimensions and static markers
-  remain available; live players and automatic world updates are intentionally omitted.
+  remain available; live players and automatic world updates are intentionally omitted.<br>
+  **一次性离线导出：** CLI 无需 Minecraft 服务器即可渲染存档，并生成可独立部署到普通 Web 服务器、GitHub Pages 或 Cloudflare Pages 的静态网站。地图视图、维度切换和静态标记仍然可用，但不包含在线玩家和世界自动更新功能。
 - **Lossless compact output:** Brotli-compressed map data, a lazy browser WASM fallback, indexed PRBM geometry,
   content-hashed dynamic textures and referenced-texture filtering reduce the deployed site size and bandwidth use.
-  `export-report.json` records file counts, raw/gzip/Brotli sizes, the largest file and hosting-limit warnings.
+  `export-report.json` records file counts, raw/gzip/Brotli sizes, the largest file and hosting-limit warnings.<br>
+  **无损紧凑输出：** 通过 Brotli 地图数据压缩、浏览器端按需加载的 WASM 回退解码器、索引化 PRBM 几何、基于内容哈希的动态纹理以及仅保留实际引用纹理，减少部署体积和带宽消耗。`export-report.json` 会记录文件数量、原始/gzip/Brotli 体积、最大文件及托管平台限制警告。
 - **Export controls and performance:** `--threads` enables bounded parallel rendering and report generation, while
-  `--no-cave-culling` includes enclosed interiors and other low-skylight spaces that BlueMap normally removes.
+  `--no-cave-culling` includes enclosed interiors and other low-skylight spaces that BlueMap normally removes.<br>
+  **导出控制与性能：** `--threads` 用于启用有界并行渲染和报告生成；`--no-cave-culling` 则可保留 BlueMap 通常会剔除的封闭室内及其他低天空光区域。
 
-Entity and decoration output represents the state stored in the save. It does not reproduce animations, interactions,
-live player state or other server-side behaviour. ReBlueMap is an independent extension and is not an official upstream
-BlueMap release.
+Entity and decoration output represents the state stored in the save. It does not reproduce animations, interactions, live player state or other server-side behaviour.
 
+实体和装饰的输出仅代表存档中保存的静态状态，不会还原动画、交互、在线玩家状态或其他服务器端行为。
 
 ## Using BlueMap
 You can download BlueMap from [here](https://github.com/BlueMap-Minecraft/BlueMap/releases).  
 Read the [installation instructions](https://bluemap.bluecolored.de/wiki/getting-started/Installation.html) to get started!
 
-### One-shot static export
+### One-shot static export / 一次性静态导出
 
 The standalone CLI can render a save directly into a server-independent static website:
+
+独立 CLI 可以直接将存档渲染为不依赖 Minecraft 服务器的静态网站：
 
 ```shell
 java --enable-native-access=ALL-UNNAMED -Xmx8G -jar bluemap-cli.jar export \
@@ -76,6 +79,8 @@ The command discovers dimensions automatically. The result can be served by any 
 automatic world updates are intentionally disabled. Use `export --help` for dimension filters, resource-pack config,
 Cloudflare Pages output checks, cave-culling control, render concurrency, and safe replacement of an existing output
 directory.
+
+该命令会自动发现存档中的维度。导出结果可部署到任意静态文件托管服务；在线玩家和世界自动更新功能会被主动禁用。使用 `export --help` 可查看维度筛选、资源包配置、Cloudflare Pages 输出限制检查、洞穴剔除控制、渲染并发以及安全替换现有输出目录等选项。
 
 Here you can see how many servers are using BlueMap:
 
