@@ -30,6 +30,29 @@ If installed as a Plugin/Mod, BlueMap **renders asynchronously** to your Minecra
 This means at no time it will block your server-thread directly. 
 So as long as your CPU is not fully utilized, your server should not be slowed down while BlueMap is rendering.
 
+## What ReBlueMap adds
+
+ReBlueMap is an extended BlueMap build focused on producing a more complete, portable snapshot of a world. In addition
+to the upstream BlueMap features, this project adds:
+
+- **Static entity rendering:** saved entities, all three display-entity types, nested passengers, item frames and their
+  items or maps, paintings, player heads and skins are included in rendered tiles. Display transformations, persistent
+  item components, custom models and version-dependent NBT formats are handled where available.
+- **World decorations:** sign text, hanging signs, banner colours and pattern layers (including namespaced data-pack
+  patterns), map data and custom painting variants are rendered as part of the exported world.
+- **One-shot offline export:** the CLI can render a save without a Minecraft server and publish a self-contained static
+  website suitable for a normal web server, GitHub Pages or Cloudflare Pages. Map views, dimensions and static markers
+  remain available; live players and automatic world updates are intentionally omitted.
+- **Lossless compact output:** Brotli-compressed map data, a lazy browser WASM fallback, indexed PRBM geometry,
+  content-hashed dynamic textures and referenced-texture filtering reduce the deployed site size and bandwidth use.
+  `export-report.json` records file counts, raw/gzip/Brotli sizes, the largest file and hosting-limit warnings.
+- **Export controls and performance:** `--threads` enables bounded parallel rendering and report generation, while
+  `--no-cave-culling` includes enclosed interiors and other low-skylight spaces that BlueMap normally removes.
+
+Entity and decoration output represents the state stored in the save. It does not reproduce animations, interactions,
+live player state or other server-side behaviour. ReBlueMap is an independent extension and is not an official upstream
+BlueMap release.
+
 
 ## Using BlueMap
 You can download BlueMap from [here](https://github.com/BlueMap-Minecraft/BlueMap/releases).  
@@ -40,12 +63,19 @@ Read the [installation instructions](https://bluemap.bluecolored.de/wiki/getting
 The standalone CLI can render a save directly into a server-independent static website:
 
 ```shell
-java -jar bluemap-cli.jar export --world ./world --output ./site --minecraft-version 1.21.11 --target github-pages
+java --enable-native-access=ALL-UNNAMED -Xmx8G -jar bluemap-cli.jar export \
+  --world ./world \
+  --output ./site \
+  --minecraft-version 1.21.6 \
+  --target github-pages \
+  --threads 6 \
+  --no-cave-culling
 ```
 
 The command discovers dimensions automatically. The result can be served by any static file host; live players and
 automatic world updates are intentionally disabled. Use `export --help` for dimension filters, resource-pack config,
-Cloudflare Pages output checks, and safe replacement of an existing output directory.
+Cloudflare Pages output checks, cave-culling control, render concurrency, and safe replacement of an existing output
+directory.
 
 Here you can see how many servers are using BlueMap:
 
