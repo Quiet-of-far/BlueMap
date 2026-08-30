@@ -32,6 +32,8 @@ So as long as your CPU is not fully utilized, your server should not be slowed d
 
 ## What this project adds / 本项目新增内容
 
+- **will support C&B**
+
 - **Static entity rendering:** saved entities, all three display-entity types, nested passengers, item frames and their
   items or maps, paintings, player heads and skins are included in rendered tiles. Display transformations, persistent
   item components, custom models and version-dependent NBT formats are handled where available.<br>
