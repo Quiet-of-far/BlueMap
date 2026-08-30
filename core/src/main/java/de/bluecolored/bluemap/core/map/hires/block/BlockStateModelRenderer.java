@@ -34,6 +34,7 @@ import de.bluecolored.bluemap.core.util.Caches;
 import de.bluecolored.bluemap.core.util.math.Color;
 import de.bluecolored.bluemap.core.world.BlockState;
 import de.bluecolored.bluemap.core.world.block.BlockNeighborhood;
+import de.bluecolored.bluemap.core.world.mca.blockentity.ChiseledBlockEntity;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -42,12 +43,14 @@ public class BlockStateModelRenderer {
 
     private final ResourcePack resourcePack;
     private final LoadingCache<BlockRendererType, BlockRenderer> blockRenderers;
+    private final ChiseledBlockRenderer chiseledBlockRenderer;
 
     private final List<Variant> variants = new ArrayList<>();
 
     public BlockStateModelRenderer(ResourcePack resourcePack, TextureGallery textureGallery, RenderSettings renderSettings) {
         this.resourcePack = resourcePack;
         this.blockRenderers = Caches.build(type -> type.create(resourcePack, textureGallery, renderSettings));
+        this.chiseledBlockRenderer = new ChiseledBlockRenderer(resourcePack, textureGallery, renderSettings);
     }
 
     public void render(BlockNeighborhood block, TileModelView blockModel, Color blockColor) {
@@ -57,6 +60,11 @@ public class BlockStateModelRenderer {
     private final Color waterloggedColor = new Color();
     public void render(BlockNeighborhood block, BlockState blockState, TileModelView tileModel, Color blockColor) {
         blockColor.set(0, 0, 0, 0, true);
+
+        if (block.getBlockEntity() instanceof ChiseledBlockEntity) {
+            chiseledBlockRenderer.render(block, tileModel, blockColor);
+            return;
+        }
 
         //shortcut for air
         if (blockState.isAir()) return;

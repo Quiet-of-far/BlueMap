@@ -37,12 +37,16 @@ public interface BlockEntityType extends Keyed {
     BlockEntityType HANGING_SIGN = new Impl(Key.minecraft("hanging_sign"), SignBlockEntity.class);
     BlockEntityType SKULL = new Impl(Key.minecraft("skull"), SkullBlockEntity.class);
     BlockEntityType BANNER = new Impl(Key.minecraft("banner"), BannerBlockEntity.class);
+    BlockEntityType CHISELS_AND_BITS = new Impl(new Key("chiselsandbits", "chiseled_block"), ChiseledBlockEntity.class);
+    BlockEntityType CHISELS_AND_BITS_LEGACY = new Impl(new Key("chiselsandbits", "chiseled"), ChiseledBlockEntity.class);
 
     Registry<BlockEntityType> REGISTRY = new Registry<>(
             SIGN,
             HANGING_SIGN,
             SKULL,
-            BANNER
+            BANNER,
+            CHISELS_AND_BITS,
+            CHISELS_AND_BITS_LEGACY
     );
 
     Class<? extends BlockEntity> getBlockEntityClass();
