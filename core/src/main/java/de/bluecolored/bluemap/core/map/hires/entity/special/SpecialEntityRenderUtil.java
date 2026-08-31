@@ -47,9 +47,15 @@ public final class SpecialEntityRenderUtil {
     private SpecialEntityRenderUtil() {}
 
     public static int registerTexture(TextureGallery gallery, String kind, BufferedImage image) throws IOException {
+        Key key = registerTextureKey(gallery, kind, image);
+        return gallery.get(key);
+    }
+
+    /** Registers a generated texture and returns its stable content-derived key. */
+    public static Key registerTextureKey(TextureGallery gallery, String kind, BufferedImage image) throws IOException {
         Key key = Key.bluemap("generated/" + kind + "/" + imageHash(image));
         gallery.put(key, Texture.from(key, image));
-        return gallery.get(key);
+        return key;
     }
 
     private static String imageHash(BufferedImage image) {

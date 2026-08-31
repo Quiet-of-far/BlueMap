@@ -50,6 +50,14 @@ public class PigRenderer extends CustomResourceModelRenderer {
 
         String fallbackPath = ageVariantModelPath("entity/pig/", pig.getAge(), "");
         String modelPath = ageVariantModelPath("entity/pig/", pig.getAge(), pig.getRawVariant());
+        // Pig variants were introduced after 1.21.1. The legacy model also has
+        // the old 64x32 UV layout, so do not use the modern model with a
+        // legacy texture merely because the model itself is bundled.
+        if (getTextureGallery().contains(Key.minecraft("entity/pig/pig"))) {
+            String legacyPath = "entity/pig/legacy_" + (pig.getAge() < 0 ? "baby" : "adult");
+            modelPath = legacyPath;
+            fallbackPath = legacyPath;
+        }
         Model model = resolveModel(entity, modelPath, fallbackPath);
 
         // render chosen model

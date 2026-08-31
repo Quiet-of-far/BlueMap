@@ -50,6 +50,11 @@ public class CowRenderer extends CustomResourceModelRenderer {
 
         String fallbackPath = ageVariantModelPath("entity/cow/", cow.getAge(), "");
         String modelPath = ageVariantModelPath("entity/cow/", cow.getAge(), cow.getRawVariant());
+        if (getTextureGallery().contains(Key.minecraft("entity/cow/cow"))) {
+            String legacyPath = "entity/cow/legacy_" + (cow.getAge() < 0 ? "baby" : "adult");
+            modelPath = legacyPath;
+            fallbackPath = legacyPath;
+        }
         Model model = resolveModel(entity, modelPath, fallbackPath);
 
         // render chosen model

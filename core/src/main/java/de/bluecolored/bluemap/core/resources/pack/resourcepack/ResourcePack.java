@@ -389,7 +389,18 @@ public class ResourcePack extends Pack {
 
     static boolean isDynamicallyReferencedTexture(Key key) {
         String value = key.getValue();
-        return value.startsWith("entity/banner/") || value.startsWith("painting/");
+        return value.startsWith("entity/banner/") || value.startsWith("painting/")
+                // Villager and wandering-trader textures are composed at render
+                // time from several independently selected layers.
+                || value.equals("entity/villager/villager")
+                || value.startsWith("entity/villager/type/")
+                || value.startsWith("entity/villager/profession/")
+                || value.startsWith("entity/villager/profession_level/")
+                || value.equals("entity/wandering_trader")
+                || value.equals("entity/zombie_villager/zombie_villager")
+                || value.startsWith("entity/zombie_villager/type/")
+                || value.startsWith("entity/zombie_villager/profession/")
+                || value.startsWith("entity/zombie_villager/profession_level/");
     }
 
     private Atlas getBlocksAtlas() {

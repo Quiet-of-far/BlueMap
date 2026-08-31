@@ -97,6 +97,9 @@ public class Addon implements Runnable {
         EntityType.REGISTRY.register(new EntityType.Impl(Key.minecraft("camel_husk"), CamelHusk.class));
         EntityType.REGISTRY.register(new EntityType.Impl(Key.minecraft("copper_golem"), CopperGolem.class));
         EntityType.REGISTRY.register(new EntityType.Impl(Key.minecraft("frog"), AgeVariantEntity.class));
+        EntityType.REGISTRY.register(new EntityType.Impl(Key.minecraft("villager"), Villager.class));
+        EntityType.REGISTRY.register(new EntityType.Impl(Key.minecraft("wandering_trader"), Villager.class));
+        EntityType.REGISTRY.register(new EntityType.Impl(Key.minecraft("zombie_villager"), ZombieVillager.class));
         EntityType.REGISTRY.register(new EntityType.Impl(Key.minecraft("block_display"), BlockDisplayEntity.class));
         EntityType.REGISTRY.register(new EntityType.Impl(Key.minecraft("item_display"), ItemDisplayEntity.class));
         EntityType.REGISTRY.register(new EntityType.Impl(Key.minecraft("text_display"), TextDisplayEntity.class));
@@ -139,6 +142,9 @@ public class Addon implements Runnable {
         EntityRendererType.REGISTRY.register(new EntityRendererType.Impl(Key.minecraft("camel_husk"), CamelRenderer::new));
         EntityRendererType.REGISTRY.register(new EntityRendererType.Impl(Key.minecraft("copper_golem"), CopperGolemRenderer::new));
         EntityRendererType.REGISTRY.register(new EntityRendererType.Impl(Key.minecraft("frog"), FrogRenderer::new));
+        EntityRendererType.REGISTRY.register(new EntityRendererType.Impl(Key.minecraft("villager"), VillagerRenderer::new));
+        EntityRendererType.REGISTRY.register(new EntityRendererType.Impl(Key.minecraft("wandering_trader"), VillagerRenderer::new));
+        EntityRendererType.REGISTRY.register(new EntityRendererType.Impl(Key.minecraft("zombie_villager"), VillagerRenderer::new));
         EntityRendererType.REGISTRY.register(new EntityRendererType.Impl(Key.bluemap("block_display"), BlockDisplayRenderer::new));
         EntityRendererType.REGISTRY.register(new EntityRendererType.Impl(Key.bluemap("item_display"), ItemDisplayRenderer::new));
         EntityRendererType.REGISTRY.register(new EntityRendererType.Impl(Key.bluemap("text_display"), TextDisplayRenderer::new));

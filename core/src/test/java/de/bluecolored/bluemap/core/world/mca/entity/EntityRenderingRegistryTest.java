@@ -39,6 +39,12 @@ class EntityRenderingRegistryTest {
         assertEquals(TextDisplayEntity.class, EntityType.REGISTRY.get(Key.minecraft("text_display")).getEntityClass());
         assertEquals(ItemFrameEntity.class, EntityType.REGISTRY.get(Key.minecraft("glow_item_frame")).getEntityClass());
         assertNotNull(EntityType.REGISTRY.get(Key.minecraft("cat")));
+        assertEquals(de.bluecolored.bluemap.entities.entity.Villager.class,
+                EntityType.REGISTRY.get(Key.minecraft("villager")).getEntityClass());
+        assertNotNull(EntityType.REGISTRY.get(Key.minecraft("wandering_trader")));
+        assertNotNull(EntityType.REGISTRY.get(Key.minecraft("zombie_villager")));
+        assertNotNull(EntityRendererType.REGISTRY.get(Key.minecraft("villager")));
+        assertNotNull(EntityRendererType.REGISTRY.get(Key.minecraft("wandering_trader")));
         assertNotNull(EntityRendererType.REGISTRY.get(Key.bluemap("painting")));
     }
 }

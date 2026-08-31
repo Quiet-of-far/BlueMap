@@ -50,6 +50,11 @@ public class ChickenRenderer extends CustomResourceModelRenderer {
 
         String fallbackPath = ageVariantModelPath("entity/chicken/", chicken.getAge(), "");
         String modelPath = ageVariantModelPath("entity/chicken/", chicken.getAge(), chicken.getRawVariant());
+        if (getTextureGallery().contains(Key.minecraft("entity/chicken"))) {
+            String legacyPath = "entity/chicken/legacy_" + (chicken.getAge() < 0 ? "baby" : "adult");
+            modelPath = legacyPath;
+            fallbackPath = legacyPath;
+        }
         Model model = resolveModel(entity, modelPath, fallbackPath);
 
         // render chosen model

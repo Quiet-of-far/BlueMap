@@ -69,5 +69,6 @@ class TextureGalleryTest {
         assertEquals(0, missing);
         assertNotEquals(missing, referenced);
         assertEquals(referenced, gallery.get(unused));
+        assertSame(unusedTexture, gallery.getTexture(unused));
     }
 }

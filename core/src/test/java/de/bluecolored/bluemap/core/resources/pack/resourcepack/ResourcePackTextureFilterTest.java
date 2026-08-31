@@ -21,4 +21,14 @@ class ResourcePackTextureFilterTest {
         assertTrue(ResourcePack.isDynamicallyReferencedTexture(new Key("custom", "painting/poster")));
         assertFalse(ResourcePack.isDynamicallyReferencedTexture(Key.minecraft("block/stone")));
     }
+
+    @Test
+    void keepsVillagerTextureLayersForStaticEntityRendering() {
+        assertTrue(ResourcePack.isDynamicallyReferencedTexture(Key.minecraft("entity/villager/villager")));
+        assertTrue(ResourcePack.isDynamicallyReferencedTexture(Key.minecraft("entity/villager/type/plains")));
+        assertTrue(ResourcePack.isDynamicallyReferencedTexture(Key.minecraft("entity/villager/profession/farmer")));
+        assertTrue(ResourcePack.isDynamicallyReferencedTexture(Key.minecraft("entity/villager/profession_level/diamond")));
+        assertTrue(ResourcePack.isDynamicallyReferencedTexture(Key.minecraft("entity/wandering_trader")));
+        assertTrue(ResourcePack.isDynamicallyReferencedTexture(Key.minecraft("entity/zombie_villager/profession/farmer")));
+    }
 }

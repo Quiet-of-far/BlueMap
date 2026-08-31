@@ -98,6 +98,25 @@ public class TextureGallery {
     }
 
     /**
+     * Returns the decoded texture for a resource path, loading it from the
+     * attached resource pool on first access.  Renderers that build a
+     * content-derived texture (for example the villager profession layers)
+     * need the image rather than only the atlas id.
+     */
+    public synchronized @Nullable Texture getTexture(@Nullable Key textureResourcePath) {
+        if (textureResourcePath == null) return null;
+        TextureMapping mapping = textureMappings.get(textureResourcePath);
+        if (mapping == null && textureSource != null) {
+            Texture texture = textureSource.get(textureResourcePath);
+            if (texture != null) {
+                put(textureResourcePath, texture);
+                mapping = textureMappings.get(textureResourcePath);
+            }
+        }
+        return mapping == null ? null : mapping.getTexture();
+    }
+
+    /**
      * Makes resource-pack textures available without assigning ids until a renderer actually references them.
      */
     public synchronized void setSource(ResourcePool<Texture> texturePool) {
