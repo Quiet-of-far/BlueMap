@@ -63,6 +63,7 @@ public class MapSettingsSerializer implements JsonSerializer<BmMap> {
         lowres.add("tileSize", context.serialize(lowresTileManager.getTileGrid().getGridSize()));
         lowres.add("lodFactor", context.serialize(lowresTileManager.getLodFactor()));
         lowres.add("lodCount", context.serialize(lowresTileManager.getLodCount()));
+        lowres.addProperty("voidHeight", lowresTileManager.getVoidHeight());
         root.add("lowres", lowres);
 
         // startPos

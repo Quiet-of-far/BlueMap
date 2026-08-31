@@ -58,7 +58,7 @@ public class LowresLayer {
     private final Grid tileGrid;
     private final int lodFactor;
 
-    private final int lod;
+    private final int lod, voidHeight;
     private final LoadingCache<Vector2i, LowresTile> tileWeakInstanceCache;
     private final LoadingCache<Vector2i, LowresTile> tileCache;
     @Nullable private final LowresLayer nextLayer;
@@ -67,13 +67,14 @@ public class LowresLayer {
     private final List<BiConsumer<Vector2i, Integer>> tileUpdateListeners = new CopyOnWriteArrayList<>();
 
     public LowresLayer(
-            GridStorage storage, Grid tileGrid, int lodFactor,
+            GridStorage storage, Grid tileGrid, int lodFactor, int voidHeight,
             int lod, @Nullable LowresLayer nextLayer
     ) {
         this.storage = storage;
 
         this.tileGrid = tileGrid;
         this.lodFactor = lodFactor;
+        this.voidHeight = voidHeight;
 
         this.lod = lod;
         this.nextLayer = nextLayer;
@@ -152,6 +153,7 @@ public class LowresLayer {
         // write to next LOD (prepare for the most confusing grid-math you will ever see)
         Color averageColor = new Color();
         int averageHeight, averageBlockLight;
+        double heightSum, blockLightSum, visibleWeight;
         int count;
 
         Color color = new Color();
@@ -166,20 +168,31 @@ public class LowresLayer {
         for (int gX = 0; gX < groupCount.getX(); gX++) {
             for (int gY = 0; gY < groupCount.getY(); gY++) {
                 averageColor.set(0, 0, 0, 0, true);
-                averageHeight = 0;
-                averageBlockLight = 0;
+                heightSum = 0;
+                blockLightSum = 0;
+                visibleWeight = 0;
                 count = 0;
                 for (int x = 0; x < lodFactor; x++) {
                     for (int y = 0; y < lodFactor; y++) {
                         count++;
-                        averageColor.add(tile.getColor(gX * lodFactor + x, gY * lodFactor + y, color).premultiplied());
-                        averageHeight += tile.getHeight(gX * lodFactor + x, gY * lodFactor + y);
-                        averageBlockLight += tile.getBlockLight(gX * lodFactor + x, gY * lodFactor + y);
+                        tile.getColor(gX * lodFactor + x, gY * lodFactor + y, color);
+                        double weight = color.a;
+                        averageColor.add(color.premultiplied());
+                        if (weight > 0) {
+                            visibleWeight += weight;
+                            heightSum += tile.getHeight(gX * lodFactor + x, gY * lodFactor + y) * weight;
+                            blockLightSum += tile.getBlockLight(gX * lodFactor + x, gY * lodFactor + y) * weight;
+                        }
                     }
                 }
                 averageColor.div(count);
-                averageHeight /= count;
-                averageBlockLight /= count;
+                if (visibleWeight > 0) {
+                    averageHeight = (int) Math.round(heightSum / visibleWeight);
+                    averageBlockLight = (int) Math.round(blockLightSum / visibleWeight);
+                } else {
+                    averageHeight = voidHeight;
+                    averageBlockLight = 0;
+                }
 
                 this.nextLayer.set(
                         nextLodTileX,

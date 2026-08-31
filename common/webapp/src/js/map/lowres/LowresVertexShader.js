@@ -32,6 +32,7 @@ ${ShaderChunk.logdepthbuf_pars_vertex}
 uniform sampler2D textureImage;
 uniform vec2 tileSize;
 uniform vec2 textureSize;
+uniform float voidHeight;
 
 varying vec3 vPosition;
 varying vec3 vWorldPosition;
@@ -54,7 +55,9 @@ void main() {
 	vPosition = position;
 	
 	vec4 meta = texture(textureImage, posToMetaUV(position.xz));
-	vPosition.y = metaToHeight(meta) + 1.0 - position.x * 0.0001 - position.z * 0.0002; //including small offset-tilt to prevent z-fighting
+	vec4 color = texture(textureImage, vec2(position.x / textureSize.x, position.z / textureSize.y));
+	float height = color.a > 0.0 ? metaToHeight(meta) : voidHeight;
+	vPosition.y = height + 1.0 - position.x * 0.0001 - position.z * 0.0002; //including small offset-tilt to prevent z-fighting
 	
 	vec4 worldPos = modelMatrix * vec4(vPosition, 1);
 	vec4 viewPos = viewMatrix * worldPos;

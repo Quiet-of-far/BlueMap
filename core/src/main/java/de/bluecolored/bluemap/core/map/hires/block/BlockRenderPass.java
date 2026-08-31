@@ -96,7 +96,7 @@ public class BlockRenderPass implements RenderPass {
                 }
 
                 if (maxHeight == Integer.MIN_VALUE)
-                    maxHeight = 0;
+                    maxHeight = world.getDimensionType().getMinY() - 1;
 
                 tileMetaConsumer.set(x, z, columnColor, maxHeight, (int) topBlockLight);
             }

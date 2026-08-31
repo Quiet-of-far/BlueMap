@@ -120,7 +120,8 @@ public class BmMap {
                 storage,
                 new Grid(settings.getLowresTileSize()),
                 settings.getLodCount(),
-                settings.getLodFactor()
+                settings.getLodFactor(),
+                world.getDimensionType().getMinY() - 1
         );
 
         this.tileFilter = t -> true;

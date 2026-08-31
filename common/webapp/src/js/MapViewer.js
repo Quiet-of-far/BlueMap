@@ -62,6 +62,7 @@ export class MapViewer {
 				ambientLight: { value: 0 },
 				skyColor: { value: new Color(0.5, 0.5, 1) },
 				voidColor: { value: new Color(0, 0, 0) },
+				voidHeight: { value: 0 },
 				chunkBorders: { value: false },
 				hiresTileMap: {
 					value: {
@@ -419,6 +420,7 @@ export class MapViewer {
 					this.data.uniforms.distance.value = this.controlsManager.distance;
 					this.data.uniforms.skyColor.value = map.data.skyColor;
 					this.data.uniforms.voidColor.value = map.data.voidColor;
+					this.data.uniforms.voidHeight.value = map.data.lowres.voidHeight;
 					this.data.uniforms.ambientLight.value = map.data.ambientLight;
 					this.data.uniforms.sunlightStrength.value = map.data.skyLight;
 					this.data.uniforms.hiresTileMap.value.map = map.hiresTileManager.tileMap.texture;

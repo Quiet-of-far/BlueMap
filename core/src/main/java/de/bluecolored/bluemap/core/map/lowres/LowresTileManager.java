@@ -35,18 +35,19 @@ import java.util.function.BiConsumer;
 public class LowresTileManager implements TileMetaConsumer {
 
     private final Grid tileGrid;
-    private final int lodFactor, lodCount;
+    private final int lodFactor, lodCount, voidHeight;
 
     private final LowresLayer[] layers;
 
-    public LowresTileManager(MapStorage storage, Grid tileGrid, int lodCount, int lodFactor) {
+    public LowresTileManager(MapStorage storage, Grid tileGrid, int lodCount, int lodFactor, int voidHeight) {
         this.tileGrid = tileGrid;
         this.lodFactor = lodFactor;
         this.lodCount = lodCount;
+        this.voidHeight = voidHeight;
 
         this.layers = new LowresLayer[lodCount];
         for (int i = lodCount - 1; i >= 0; i--) {
-            this.layers[i] = new LowresLayer(storage.lowresTiles(i + 1), tileGrid, lodFactor, i + 1,
+            this.layers[i] = new LowresLayer(storage.lowresTiles(i + 1), tileGrid, lodFactor, voidHeight, i + 1,
                     (i == lodCount - 1) ? null : layers[i + 1]);
         }
     }
@@ -85,6 +86,10 @@ public class LowresTileManager implements TileMetaConsumer {
 
     public int getLodFactor() {
         return lodFactor;
+    }
+
+    public int getVoidHeight() {
+        return voidHeight;
     }
 
     @Override

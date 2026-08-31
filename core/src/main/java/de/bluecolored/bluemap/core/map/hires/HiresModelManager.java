@@ -111,8 +111,9 @@ public class HiresModelManager {
         }
 
         Color color = new Color();
+        int voidHeight = world.getDimensionType().getMinY() - 1;
         tileGrid.forEachIntersecting(tile, Grid.UNIT, (x, z) ->
-                tileMetaConsumer.set(x, z, color, 0, 0)
+                tileMetaConsumer.set(x, z, color, voidHeight, 0)
         );
     }
 
