@@ -27,11 +27,9 @@ package de.bluecolored.bluemap.entities.renderer;
 import de.bluecolored.bluemap.core.map.TextureGallery;
 import de.bluecolored.bluemap.core.map.hires.RenderSettings;
 import de.bluecolored.bluemap.core.map.hires.TileModelView;
-import de.bluecolored.bluemap.core.resources.ResourcePath;
 import de.bluecolored.bluemap.core.resources.pack.resourcepack.ResourcePack;
 import de.bluecolored.bluemap.core.resources.pack.resourcepack.entitystate.Part;
 import de.bluecolored.bluemap.core.resources.pack.resourcepack.model.Model;
-import de.bluecolored.bluemap.core.util.Key;
 import de.bluecolored.bluemap.core.world.Entity;
 import de.bluecolored.bluemap.core.world.block.BlockNeighborhood;
 import de.bluecolored.bluemap.entities.entity.AgeVariantEntity;
@@ -46,18 +44,12 @@ public class CowRenderer extends CustomResourceModelRenderer {
     public void render(Entity entity, BlockNeighborhood block, Part part, TileModelView tileModel) {
         if (!(entity instanceof AgeVariantEntity cow)) return;
 
-        // craft model path based on "entity/cow/{age}_{variant}"
-        String modelPath = "entity/cow/";
-        if (cow.getAge() < 0) {
-            modelPath += "baby_";
-        } else {
-            modelPath += "adult_";
-        }
-        modelPath += cow.getRawVariant();
-        ResourcePath<Model> model = new ResourcePath<>(Key.MINECRAFT_NAMESPACE, modelPath);
+        String fallbackPath = ageVariantModelPath("entity/cow/", cow.getAge(), "");
+        String modelPath = ageVariantModelPath("entity/cow/", cow.getAge(), cow.getRawVariant());
+        Model model = resolveModel(entity, modelPath, fallbackPath);
 
         // render chosen model
-        super.render(entity, block, model.getResource(getModelProvider()), TintColorProvider.NO_TINT, tileModel);
+        super.render(entity, block, model, TintColorProvider.NO_TINT, tileModel);
 
         // apply part transform
         if (part.isTransformed())

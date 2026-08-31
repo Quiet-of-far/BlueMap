@@ -26,8 +26,10 @@ package de.bluecolored.bluemap.core.map.hires.entity;
 
 import com.flowpowered.math.vector.Vector3d;
 import com.flowpowered.math.vector.Vector3i;
+import de.bluecolored.bluemap.core.logger.Logger;
 import de.bluecolored.bluemap.core.map.TextureGallery;
 import de.bluecolored.bluemap.core.map.TileMetaConsumer;
+import de.bluecolored.bluemap.core.map.hires.MaxCapacityReachedException;
 import de.bluecolored.bluemap.core.map.hires.RenderPass;
 import de.bluecolored.bluemap.core.map.hires.RenderSettings;
 import de.bluecolored.bluemap.core.map.hires.TileModelView;
@@ -35,6 +37,7 @@ import de.bluecolored.bluemap.core.map.hires.block.BlockStateModelRenderer;
 import de.bluecolored.bluemap.core.resources.pack.resourcepack.ResourcePack;
 import de.bluecolored.bluemap.core.util.math.Color;
 import de.bluecolored.bluemap.core.world.Chunk;
+import de.bluecolored.bluemap.core.world.Entity;
 import de.bluecolored.bluemap.core.world.World;
 import de.bluecolored.bluemap.core.world.block.Block;
 import de.bluecolored.bluemap.core.world.block.BlockNeighborhood;
@@ -46,9 +49,13 @@ public class EntityRenderPass implements RenderPass {
     private final EntityModelRenderer entityRenderer;
 
     public EntityRenderPass(ResourcePack resourcePack, TextureGallery textureGallery, RenderSettings renderSettings) {
+        this(resourcePack, renderSettings, new EntityModelRenderer(resourcePack, textureGallery, renderSettings));
+    }
+
+    EntityRenderPass(ResourcePack resourcePack, RenderSettings renderSettings, EntityModelRenderer entityRenderer) {
         this.resourcePack = resourcePack;
         this.renderSettings = renderSettings;
-        this.entityRenderer = new EntityModelRenderer(resourcePack, textureGallery, renderSettings);
+        this.entityRenderer = entityRenderer;
     }
 
     @Override
@@ -59,12 +66,31 @@ public class EntityRenderPass implements RenderPass {
         world.iterateEntities(modelMin.getX(), modelMin.getZ(), modelMax.getX(), modelMax.getZ(), entity -> {
             Vector3d pos = entity.getPos();
             block.set(pos.getFloorX(), pos.getFloorY(), pos.getFloorZ());
-            entityRenderer.render(entity, block, model.initialize());
+            renderEntity(entity, block, modelAnchor, model);
+        });
+    }
+
+    void renderEntity(Entity entity, BlockNeighborhood block, Vector3i modelAnchor, TileModelView model) {
+        Vector3d pos = entity.getPos();
+        int entityStart = model.initialize().getStart();
+        try {
+            entityRenderer.render(entity, block, model);
             model.translate(
                     (float) pos.getX() - modelAnchor.getX(),
                     (float) pos.getY() - modelAnchor.getY(),
                     (float) pos.getZ() - modelAnchor.getZ()
             );
-        });
+        } catch (MaxCapacityReachedException ex) {
+            throw ex;
+        } catch (RuntimeException ex) {
+            model.initialize(entityStart).reset();
+            String entityId = entity.getId().getFormatted();
+            Logger.global.noFloodError(
+                    "entity-render-" + entityId + "-" + ex.getClass().getName(),
+                    "Failed to render %s at (%.2f, %.2f, %.2f); skipping this entity."
+                            .formatted(entityId, pos.getX(), pos.getY(), pos.getZ()),
+                    ex
+            );
+        }
     }
 }

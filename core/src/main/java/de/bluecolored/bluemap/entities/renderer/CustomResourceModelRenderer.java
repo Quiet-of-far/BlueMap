@@ -26,6 +26,7 @@ package de.bluecolored.bluemap.entities.renderer;
 
 import com.flowpowered.math.vector.Vector3f;
 import com.flowpowered.math.vector.Vector4f;
+import de.bluecolored.bluemap.core.logger.Logger;
 import de.bluecolored.bluemap.core.map.TextureGallery;
 import de.bluecolored.bluemap.core.map.hires.RenderSettings;
 import de.bluecolored.bluemap.core.map.hires.TileModel;
@@ -39,6 +40,7 @@ import de.bluecolored.bluemap.core.resources.pack.resourcepack.model.Face;
 import de.bluecolored.bluemap.core.resources.pack.resourcepack.model.Model;
 import de.bluecolored.bluemap.core.resources.pack.resourcepack.texture.Texture;
 import de.bluecolored.bluemap.core.util.Direction;
+import de.bluecolored.bluemap.core.util.Key;
 import de.bluecolored.bluemap.core.util.math.Color;
 import de.bluecolored.bluemap.core.util.math.MatrixM4f;
 import de.bluecolored.bluemap.core.util.math.VectorM2f;
@@ -83,10 +85,16 @@ public class CustomResourceModelRenderer implements EntityRenderer {
 
     @Override
     public void render(Entity entity, BlockNeighborhood block, Part part, TileModelView tileModel) {
+        Model model = part.getModel().getResource(modelProvider);
+        if (model == null) {
+            warnMissingModel(entity, part.getModel().getFormatted());
+            return;
+        }
+
         render(
                 entity,
                 block,
-                part.getModel().getResource(modelProvider),
+                model,
                 TintColorProvider.NO_TINT,
                 tileModel
         );
@@ -97,6 +105,11 @@ public class CustomResourceModelRenderer implements EntityRenderer {
     }
 
     void render(Entity entity, BlockNeighborhood block, Model model, TintColorProvider tintProvider, TileModelView tileModel) {
+        if (model == null) {
+            warnMissingModel(entity, "unknown");
+            return;
+        }
+
         this.modelResource = model;
         this.tileModel = tileModel;
         this.tintProvider = tintProvider;
@@ -118,6 +131,36 @@ public class CustomResourceModelRenderer implements EntityRenderer {
 
         this.tileModel.initialize(modelStart);
 
+    }
+
+    protected Model resolveModel(Entity entity, String preferredPath, String fallbackPath) {
+        Model model = new ResourcePath<Model>(Key.MINECRAFT_NAMESPACE, preferredPath).getResource(modelProvider);
+        if (model != null) return model;
+
+        if (!preferredPath.equals(fallbackPath)) {
+            Logger.global.noFloodWarning(
+                    "missing-entity-variant-model-" + preferredPath,
+                    "Entity model 'minecraft:%s' is missing; falling back to 'minecraft:%s' for %s."
+                            .formatted(preferredPath, fallbackPath, entity.getId().getFormatted())
+            );
+            model = new ResourcePath<Model>(Key.MINECRAFT_NAMESPACE, fallbackPath).getResource(modelProvider);
+        }
+
+        if (model == null) warnMissingModel(entity, "minecraft:" + fallbackPath);
+        return model;
+    }
+
+    static String ageVariantModelPath(String prefix, int age, String variant) {
+        String ageName = age < 0 ? "baby" : "adult";
+        return variant == null || variant.isEmpty() ? prefix + ageName : prefix + ageName + "_" + variant;
+    }
+
+    private static void warnMissingModel(Entity entity, String modelPath) {
+        Logger.global.noFloodWarning(
+                "missing-entity-model-" + modelPath,
+                "Skipping %s because entity model '%s' could not be resolved."
+                        .formatted(entity.getId().getFormatted(), modelPath)
+        );
     }
 
     private final MatrixM4f modelElementTransform = new MatrixM4f();

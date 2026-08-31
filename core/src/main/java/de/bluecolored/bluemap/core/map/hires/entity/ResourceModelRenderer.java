@@ -26,6 +26,7 @@ package de.bluecolored.bluemap.core.map.hires.entity;
 
 import com.flowpowered.math.vector.Vector3f;
 import com.flowpowered.math.vector.Vector4f;
+import de.bluecolored.bluemap.core.logger.Logger;
 import de.bluecolored.bluemap.core.map.TextureGallery;
 import de.bluecolored.bluemap.core.map.hires.RenderSettings;
 import de.bluecolored.bluemap.core.map.hires.TileModel;
@@ -84,10 +85,16 @@ public class ResourceModelRenderer implements EntityRenderer {
 
     @Override
     public void render(Entity entity, BlockNeighborhood block, Part part, TileModelView tileModel) {
+        Model model = part.getModel().getResource(modelProvider);
+        if (model == null) {
+            warnMissingModel(entity, part.getModel().getFormatted());
+            return;
+        }
+
         render(
                 entity,
                 block,
-                part.getModel().getResource(modelProvider),
+                model,
                 TintColorProvider.NO_TINT,
                 tileModel
         );
@@ -103,6 +110,11 @@ public class ResourceModelRenderer implements EntityRenderer {
 
     public void render(Entity entity, BlockNeighborhood block, Model model, TintColorProvider tintProvider,
                        TextureProvider textureProvider, TileModelView tileModel) {
+        if (model == null) {
+            warnMissingModel(entity, "unknown");
+            return;
+        }
+
         this.modelResource = model;
         this.tileModel = tileModel;
         this.tintProvider = tintProvider;
@@ -125,6 +137,14 @@ public class ResourceModelRenderer implements EntityRenderer {
 
         this.tileModel.initialize(modelStart);
 
+    }
+
+    private static void warnMissingModel(Entity entity, String modelPath) {
+        Logger.global.noFloodWarning(
+                "missing-entity-model-" + modelPath,
+                "Skipping %s because entity model '%s' could not be resolved."
+                        .formatted(entity.getId().getFormatted(), modelPath)
+        );
     }
 
     private final MatrixM4f modelElementTransform = new MatrixM4f();
