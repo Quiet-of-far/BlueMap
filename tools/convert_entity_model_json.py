@@ -8,6 +8,7 @@ vanilla UV layout; animation is not part of an offline map snapshot.
 from __future__ import annotations
 
 import json
+import math
 import sys
 from pathlib import Path
 
@@ -58,21 +59,62 @@ MODELS = {
 }
 
 
-def walk_parts(part, translation=(0.0, 0.0, 0.0), cubes=None):
+def identity():
+    return [[1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0],
+            [0.0, 0.0, 1.0, 0.0], [0.0, 0.0, 0.0, 1.0]]
+
+
+def multiply(a, b):
+    return [[sum(a[r][k] * b[k][c] for k in range(4)) for c in range(4)] for r in range(4)]
+
+
+def translation(x, y, z):
+    result = identity()
+    result[0][3], result[1][3], result[2][3] = x, y, z
+    return result
+
+
+def rotation_x(angle):
+    c, s = math.cos(angle), math.sin(angle)
+    return [[1, 0, 0, 0], [0, c, -s, 0], [0, s, c, 0], [0, 0, 0, 1]]
+
+
+def rotation_y(angle):
+    c, s = math.cos(angle), math.sin(angle)
+    return [[c, 0, s, 0], [0, 1, 0, 0], [-s, 0, c, 0], [0, 0, 0, 1]]
+
+
+def rotation_z(angle):
+    c, s = math.cos(angle), math.sin(angle)
+    return [[c, -s, 0, 0], [s, c, 0, 0], [0, 0, 1, 0], [0, 0, 0, 1]]
+
+
+def transform_point(matrix, point):
+    value = [point[0], point[1], point[2], 1.0]
+    return [sum(matrix[r][c] * value[c] for c in range(4)) for r in range(3)]
+
+
+def part_matrix(pose):
+    # ModelPart applies its static Z, Y, X rotations after translating to its pivot.
+    result = translation(pose.get("x", 0.0), pose.get("y", 0.0), pose.get("z", 0.0))
+    result = multiply(result, rotation_x(pose.get("xRot", 0.0)))
+    result = multiply(result, rotation_y(pose.get("yRot", 0.0)))
+    return multiply(result, rotation_z(pose.get("zRot", 0.0)))
+
+
+def walk_parts(part, name="root", parent="", parent_matrix=None, cubes=None):
     if cubes is None:
         cubes = []
+    if parent_matrix is None:
+        parent_matrix = identity()
     pose = part.get("partPose", {})
-    offset = (
-        translation[0] + pose.get("x", 0.0),
-        translation[1] + pose.get("y", 0.0),
-        translation[2] + pose.get("z", 0.0),
-    )
+    matrix = multiply(parent_matrix, part_matrix(pose))
     for cube in part.get("cubes", []):
         origin = cube.get("origin", [0, 0, 0])
         dimensions = cube.get("dimensions", [0, 0, 0])
         grow = cube.get("grow", 0.0)
-        lo = [origin[i] - grow + offset[i] for i in range(3)]
-        hi = [origin[i] + dimensions[i] + grow + offset[i] for i in range(3)]
+        lo = [origin[i] - grow for i in range(3)]
+        hi = [origin[i] + dimensions[i] + grow for i in range(3)]
         # A few vanilla models use zero-thickness planes (dragon wings,
         # warden tendrils, strider legs). BlueMap elements are box primitives;
         # give those planes a sub-pixel thickness so their faces survive
@@ -80,9 +122,18 @@ def walk_parts(part, translation=(0.0, 0.0, 0.0), cubes=None):
         for axis in range(3):
             if hi[axis] <= lo[axis]:
                 hi[axis] = lo[axis] + 0.01
-        cubes.append((lo, hi, cube.get("texCoord", {"u": 0, "v": 0}), cube.get("mirror", False)))
-    for child in part.get("children", {}).values():
-        walk_parts(child, offset, cubes)
+        cubes.append({
+            "name": name,
+            "parent": parent,
+            "pose": pose,
+            "matrix": matrix,
+            "lo": lo,
+            "hi": hi,
+            "uv": cube.get("texCoord", {"u": 0, "v": 0}),
+            "mirror": cube.get("mirror", False),
+        })
+    for child_name, child in part.get("children", {}).items():
+        walk_parts(child, child_name, name, matrix, cubes)
     return cubes
 
 
@@ -107,13 +158,30 @@ def convert(source, entity, texture):
     if not cubes:
         raise ValueError(f"{source} has no cubes")
 
-    # EntityModelJson uses a downward-positive model Y. BlueMap uses feet=0.
-    baseline = max(hi[1] for _lo, hi, _uv, _mirror in cubes)
+    # EntityModelJson uses a downward-positive model Y. Find the transformed
+    # lowest point so the final BlueMap model remains anchored at its feet.
+    baseline = max(
+        transform_point(cube["matrix"], corner)[1]
+        for cube in cubes
+        for corner in (
+            (cube["lo"][0], cube["lo"][1], cube["lo"][2]),
+            (cube["lo"][0], cube["lo"][1], cube["hi"][2]),
+            (cube["lo"][0], cube["hi"][1], cube["lo"][2]),
+            (cube["lo"][0], cube["hi"][1], cube["hi"][2]),
+            (cube["hi"][0], cube["lo"][1], cube["lo"][2]),
+            (cube["hi"][0], cube["lo"][1], cube["hi"][2]),
+            (cube["hi"][0], cube["hi"][1], cube["lo"][2]),
+            (cube["hi"][0], cube["hi"][1], cube["hi"][2]),
+        )
+    )
     elements = []
-    for index, (lo, hi, tex, mirror) in enumerate(cubes):
+    reflect_y = [[1, 0, 0, 0], [0, -1, 0, 0], [0, 0, 1, 0], [0, 0, 0, 1]]
+    to_bluemap = multiply(translation(0, baseline, 0), reflect_y)
+    for cube in cubes:
+        lo, hi, tex, mirror = cube["lo"], cube["hi"], cube["uv"], cube["mirror"]
         u, v = float(tex.get("u", 0)), float(tex.get("v", 0))
         x0, x1 = lo[0], hi[0]
-        y0, y1 = baseline - hi[1], baseline - lo[1]
+        y0, y1 = -hi[1], -lo[1]
         z0, z1 = lo[2], hi[2]
         dx, dy, dz = hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]
         faces = {}
@@ -122,8 +190,15 @@ def convert(source, entity, texture):
             if mirror:
                 uv[0], uv[2] = uv[2], uv[0]
             faces[side] = {"uv": uv, "texture": "#0"}
+        baked_transform = multiply(multiply(to_bluemap, cube["matrix"]), reflect_y)
+        pose = cube["pose"]
         elements.append({
-            "name": f"part_{index}",
+            "name": cube["name"],
+            "parent": cube["parent"],
+            "visibility_group": cube["name"],
+            "pivot": [pose.get("x", 0.0), pose.get("y", 0.0), pose.get("z", 0.0)],
+            "part_rotation": [pose.get("xRot", 0.0), pose.get("yRot", 0.0), pose.get("zRot", 0.0)],
+            "transform": [value for row in baked_transform for value in row],
             "from": [x0, y0, z0],
             "to": [x1, y1, z1],
             "faces": faces,

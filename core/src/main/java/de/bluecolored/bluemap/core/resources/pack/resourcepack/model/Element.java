@@ -37,11 +37,13 @@ import de.bluecolored.bluemap.core.resources.pack.ResourcePool;
 import de.bluecolored.bluemap.core.resources.pack.resourcepack.ResourcePack;
 import de.bluecolored.bluemap.core.resources.pack.resourcepack.texture.Texture;
 import de.bluecolored.bluemap.core.util.Direction;
+import de.bluecolored.bluemap.core.util.math.MatrixM4f;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
 import java.io.IOException;
+import java.util.Arrays;
 import java.util.EnumMap;
 import java.util.Map;
 
@@ -54,9 +56,16 @@ public class Element {
 
     private Vector3f from = FULL_BLOCK_MIN, to = FULL_BLOCK_MAX;
     private Rotation rotation = Rotation.ZERO;
+    /** Optional baked entity-part transform, stored row-major. */
+    private float[] transform;
+    /** Entity-model metadata retained for state-dependent part visibility. */
+    private String name = "", parent = "", visibilityGroup = "";
+    private Vector3f pivot = Vector3f.ZERO, partRotation = Vector3f.ZERO;
     private boolean shade = true;
     private int lightEmission = 0;
     private EnumMap<Direction, Face> faces = new EnumMap<>(Direction.class);
+
+    private transient MatrixM4f transformMatrix;
 
     public Element(Vector3f from, Vector3f to, Map<Direction, Face> faces) {
         this.from = from;
@@ -87,6 +96,12 @@ public class Element {
         this.from = copyFrom.from;
         this.to = copyFrom.to;
         this.rotation = copyFrom.rotation;
+        this.transform = copyFrom.transform == null ? null : Arrays.copyOf(copyFrom.transform, copyFrom.transform.length);
+        this.name = copyFrom.name;
+        this.parent = copyFrom.parent;
+        this.visibilityGroup = copyFrom.visibilityGroup;
+        this.pivot = copyFrom.pivot;
+        this.partRotation = copyFrom.partRotation;
         this.shade = copyFrom.shade;
         this.lightEmission = copyFrom.lightEmission;
 
@@ -96,6 +111,16 @@ public class Element {
     @PostDeserialize
     private void init() {
         faces.forEach((direction, face) -> face.init(direction, this::calculateDefaultUV));
+        if (transform != null && transform.length == 16) {
+            transformMatrix = new MatrixM4f().set(
+                    transform[0], transform[1], transform[2], transform[3],
+                    transform[4], transform[5], transform[6], transform[7],
+                    transform[8], transform[9], transform[10], transform[11],
+                    transform[12], transform[13], transform[14], transform[15]
+            );
+        } else {
+            transformMatrix = rotation.getMatrix();
+        }
     }
 
     private Vector4f calculateDefaultUV(Direction face) {

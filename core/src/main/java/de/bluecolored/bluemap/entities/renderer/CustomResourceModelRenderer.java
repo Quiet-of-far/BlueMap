@@ -258,7 +258,7 @@ public class CustomResourceModelRenderer implements EntityRenderer {
 
         //rotate and scale down
         blockModel.transform(modelElementTransform
-                .copy(element.getRotation().getMatrix())
+                .copy(element.getTransformMatrix())
                 .scale(SCALE, SCALE, SCALE)
         );
     }
