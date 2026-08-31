@@ -477,11 +477,15 @@ export class Map {
 			const texture = tile.model.material.uniforms?.textureImage?.value?.image;
 			if (texture == null) continue;
 
-			const color = getPixel(texture, x - tileX * scaledTileSize.x, z - tileZ * scaledTileSize.z + this.data.lowres.tileSize.z + 1);
+			const pixelX = (x - tileX * scaledTileSize.x) / scale;
+			const pixelZ = (z - tileZ * scaledTileSize.z) / scale;
+			const surface = getPixel(texture, pixelX, pixelZ);
+			if (surface[3] === 0) continue;
+			const color = getPixel(texture, pixelX, pixelZ + this.data.lowres.tileSize.z + 1);
 
 			let heightUnsigned = color[1] * 256.0 + color[2];
 			if (heightUnsigned >= 32768.0) {
-				return -(65535.0 - heightUnsigned);
+				return heightUnsigned - 65536.0;
 			} else {
 				return heightUnsigned;
 			}

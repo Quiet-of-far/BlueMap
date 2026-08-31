@@ -61,7 +61,7 @@ varying float vDistance;
 float metaToHeight(vec4 meta) {
 	float heightUnsigned = meta.g * 65280.0 + meta.b * 255.0;
 	if (heightUnsigned >= 32768.0) {
-		return -(65535.0 - heightUnsigned);
+		return heightUnsigned - 65536.0;
 	} else {
 		return heightUnsigned;	
 	}
@@ -79,6 +79,12 @@ vec2 posToMetaUV(vec2 pos) {
 	return vec2(pos.x / textureSize.x, pos.y / textureSize.y + 0.5);
 }
 
+float visibleHeightOr(vec2 pos, float fallback) {
+	vec4 sampleColor = texture(textureImage, posToColorUV(pos));
+	if (sampleColor.a <= 0.0) return fallback;
+	return metaToHeight(texture(textureImage, posToMetaUV(pos)));
+}
+
 vec3 adjustColor(vec3 color) {
 	return vec3(color * max(sunlightStrength * sunlightStrength, ambientLight));
 }
@@ -88,7 +94,8 @@ void main() {
 	if (distance < 1000.0 && texture(hiresTileMap.map, ((vWorldPosition.xz - hiresTileMap.translate) / hiresTileMap.scale - hiresTileMap.pos) / hiresTileMap.size + 0.5).r > 0.75) discard;
 	
 	vec4 color = texture(textureImage, posToColorUV(vPosition.xz));
-	if (distance < 800.0 && color.a == 0.0) discard;
+	// Ungenerated columns are holes in the map, not a far-distance void floor.
+	if (color.a <= 0.0) discard;
 	
 	// blend out lowres if too close
 	if (lod > 1.0 && vDistance < 10.0 * lodScale * lod) discard;
@@ -97,8 +104,8 @@ void main() {
 	
 	float height = metaToHeight(meta);
 	
-	float heightX = metaToHeight(texture(textureImage, posToMetaUV(vPosition.xz + vec2(1.0, 0.0))));
-	float heightZ = metaToHeight(texture(textureImage, posToMetaUV(vPosition.xz + vec2(0.0, 1.0))));
+	float heightX = visibleHeightOr(vPosition.xz + vec2(1.0, 0.0), height);
+	float heightZ = visibleHeightOr(vPosition.xz + vec2(0.0, 1.0), height);
 	float heightDiff = ((height - heightX) + (height - heightZ)) / lodScale;
 	float shade = clamp(heightDiff * 0.06, -0.2, 0.04);
 	
@@ -115,8 +122,10 @@ void main() {
 			const float o = step / r * 0.1;
 			for (float vx = -r; vx <= r; vx++) {
 				for (float vz = -r; vz <= r; vz++) {
-					heightDiff = height - metaToHeight(texture(textureImage, posToMetaUV(vPosition.xz + vec2(vx * step, vz * step))));
-					if (heightDiff < 0.0) {
+					vec2 samplePos = vPosition.xz + vec2(vx * step, vz * step);
+					vec4 sampleColor = texture(textureImage, posToColorUV(samplePos));
+					heightDiff = height - visibleHeightOr(samplePos, height);
+					if (sampleColor.a > 0.0 && heightDiff < 0.0) {
 						ao -= o;            
 					}
 				}

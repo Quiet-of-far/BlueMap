@@ -22,7 +22,7 @@
  * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
  * THE SOFTWARE.
  */
-import {pathFromCoords} from "../util/Utils";
+import {getPixel, pathFromCoords} from "../util/Utils";
 import {
     Mesh,
     PlaneGeometry,
@@ -52,9 +52,13 @@ export class LowresTileLoader {
 
         this.textureLoader = new RevalidatingTextureLoader();
         this.textureLoader.setRevalidatedUrls(this.revalidatedUrls);
+        this.segments = new Vector2(
+            Math.ceil(100 / (lod * 2)),
+            Math.ceil(100 / (lod * 2))
+        );
         this.geometry = new PlaneGeometry(
             tileSettings.tileSize.x + 1, tileSettings.tileSize.z + 1,
-            Math.ceil(100 / (lod * 2)), Math.ceil(100 / (lod * 2))
+            this.segments.x, this.segments.y
         );
         this.geometry.deleteAttribute('normal');
         this.geometry.deleteAttribute('uv');
@@ -98,6 +102,12 @@ export class LowresTileLoader {
                             textureSize: {
                                 value: new Vector2(texture.image.width, texture.image.height)
                             },
+                            meshStep: {
+                                value: new Vector2(
+                                    tileSettings.tileSize.x / this.segments.x,
+                                    tileSettings.tileSize.z / this.segments.y
+                                )
+                            },
                             textureImage: {
                                 type: 't',
                                 value: texture
@@ -137,3 +147,16 @@ export class LowresTileLoader {
     }
 
 }
+
+/**
+ * Three.js raycasting does not execute the fragment shader, so a discarded
+ * transparent lowres fragment would otherwise remain clickable.
+ */
+export const isLowresIntersectionVisible = intersection => {
+    const object = intersection?.object;
+    const image = object?.material?.uniforms?.textureImage?.value?.image;
+    if (!image || !intersection?.point || !object?.worldToLocal) return true;
+
+    const local = object.worldToLocal(intersection.point.clone());
+    return getPixel(image, local.x, local.z)[3] > 0;
+};

@@ -33,6 +33,7 @@ import {HIRES_VERTEX_SHADER} from "./map/hires/HiresVertexShader";
 import {HIRES_FRAGMENT_SHADER} from "./map/hires/HiresFragmentShader";
 import {LOWRES_VERTEX_SHADER} from "./map/lowres/LowresVertexShader";
 import {LOWRES_FRAGMENT_SHADER} from "./map/lowres/LowresFragmentShader";
+import {isLowresIntersectionVisible} from "./map/LowresTileLoader";
 import {CombinedCamera} from "./util/CombinedCamera";
 import {CSS2DRenderer} from "./util/CSS2DRenderer";
 import {MarkerSet} from "./markers/MarkerSet";
@@ -233,17 +234,21 @@ export class MapViewer {
 					}
 
 					if (visible) {
-						if (!hit) hit = intersects[i];
-
 						// find root-scene
 						let parentRoot = object;
 						while(parentRoot.parent) parentRoot = parentRoot.parent;
 
+						let lowresLayer = -1;
 						for (let l = 0; l < this.map.lowresTileManager.length; l++) {
 							if (parentRoot === this.map.lowresTileManager[l].sceneParent) {
-								if (!lowresHits[l]) lowresHits[l] = intersects[i];
+								lowresLayer = l;
+								break;
 							}
 						}
+						if (lowresLayer >= 0 && !isLowresIntersectionVisible(intersects[i])) continue;
+
+						if (!hit) hit = intersects[i];
+						if (lowresLayer >= 0 && !lowresHits[lowresLayer]) lowresHits[lowresLayer] = intersects[i];
 
 						if (parentRoot === this.map.hiresTileManager.sceneParent) {
 							if (!hiresHit) hiresHit = intersects[i];

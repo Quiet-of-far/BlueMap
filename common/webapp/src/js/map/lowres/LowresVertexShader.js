@@ -32,6 +32,7 @@ ${ShaderChunk.logdepthbuf_pars_vertex}
 uniform sampler2D textureImage;
 uniform vec2 tileSize;
 uniform vec2 textureSize;
+uniform vec2 meshStep;
 uniform float voidHeight;
 
 varying vec3 vPosition;
@@ -41,7 +42,7 @@ varying float vDistance;
 float metaToHeight(vec4 meta) {
 	float heightUnsigned = meta.g * 65280.0 + meta.b * 255.0;
 	if (heightUnsigned >= 32768.0) {
-		return -(65535.0 - heightUnsigned);
+		return heightUnsigned - 65536.0;
 	} else {
 		return heightUnsigned;	
 	}
@@ -51,12 +52,56 @@ vec2 posToMetaUV(vec2 pos) {
 	return vec2(pos.x / textureSize.x, pos.y / textureSize.y + 0.5);
 }
 
+float alphaAt(vec2 pos) {
+	return texture(textureImage, vec2(pos.x / textureSize.x, pos.y / textureSize.y)).a;
+}
+
+float heightAt(vec2 pos) {
+	return metaToHeight(texture(textureImage, posToMetaUV(pos)));
+}
+
+void addVisibleHeight(vec2 samplePos, inout float sum, inout float count) {
+	samplePos = clamp(samplePos, vec2(0.0), tileSize);
+	if (alphaAt(samplePos) > 0.0) {
+		sum += heightAt(samplePos);
+		count += 1.0;
+	}
+}
+
+float visibleRingHeight(vec2 pos, vec2 stepSize, out float count) {
+	float sum = 0.0;
+	count = 0.0;
+	addVisibleHeight(pos + vec2(-stepSize.x, 0.0), sum, count);
+	addVisibleHeight(pos + vec2( stepSize.x, 0.0), sum, count);
+	addVisibleHeight(pos + vec2(0.0, -stepSize.y), sum, count);
+	addVisibleHeight(pos + vec2(0.0,  stepSize.y), sum, count);
+	addVisibleHeight(pos + vec2(-stepSize.x, -stepSize.y), sum, count);
+	addVisibleHeight(pos + vec2( stepSize.x, -stepSize.y), sum, count);
+	addVisibleHeight(pos + vec2(-stepSize.x,  stepSize.y), sum, count);
+	addVisibleHeight(pos + vec2( stepSize.x,  stepSize.y), sum, count);
+	return count > 0.0 ? sum / count : voidHeight;
+}
+
+float nearestVisibleHeight(vec2 pos) {
+	// The lowres mesh is deliberately much coarser than its texture. A transparent
+	// mesh vertex on the edge must therefore borrow a neighbouring terrain height;
+	// otherwise the shared triangle becomes a long ramp down to the void.
+	float count;
+	float height = visibleRingHeight(pos, meshStep, count);
+	if (count > 0.0) return height;
+	height = visibleRingHeight(pos, meshStep * 0.5, count);
+	if (count > 0.0) return height;
+	height = visibleRingHeight(pos, vec2(1.0), count);
+	if (count > 0.0) return height;
+	return voidHeight;
+}
+
 void main() {
 	vPosition = position;
 	
 	vec4 meta = texture(textureImage, posToMetaUV(position.xz));
 	vec4 color = texture(textureImage, vec2(position.x / textureSize.x, position.z / textureSize.y));
-	float height = color.a > 0.0 ? metaToHeight(meta) : voidHeight;
+	float height = color.a > 0.0 ? metaToHeight(meta) : nearestVisibleHeight(position.xz);
 	vPosition.y = height + 1.0 - position.x * 0.0001 - position.z * 0.0002; //including small offset-tilt to prevent z-fighting
 	
 	vec4 worldPos = modelMatrix * vec4(vPosition, 1);
