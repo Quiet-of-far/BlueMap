@@ -30,9 +30,13 @@ import de.bluecolored.bluemap.core.map.hires.TileModelView;
 import de.bluecolored.bluemap.core.resources.pack.resourcepack.ResourcePack;
 import de.bluecolored.bluemap.core.resources.pack.resourcepack.entitystate.Part;
 import de.bluecolored.bluemap.core.resources.pack.resourcepack.model.Model;
+import de.bluecolored.bluemap.core.util.Key;
 import de.bluecolored.bluemap.core.world.Entity;
 import de.bluecolored.bluemap.core.world.block.BlockNeighborhood;
 import de.bluecolored.bluemap.entities.entity.AgeVariantEntity;
+
+import java.util.List;
+import java.util.Map;
 
 public class FrogRenderer extends CustomResourceModelRenderer {
 
@@ -51,7 +55,9 @@ public class FrogRenderer extends CustomResourceModelRenderer {
         Model model = resolveModel(entity, modelPath, fallbackPath);
 
         // render chosen model
-        super.render(entity, block, model, TintColorProvider.NO_TINT, tileModel);
+        // the fallback model has no texture binding; default to the temperate frog
+        super.render(entity, block, model, TintColorProvider.NO_TINT,
+                Map.of("0", List.of(Key.minecraft("entity/frog/temperate_frog"))), tileModel);
 
         // apply part transform
         if (part.isTransformed())

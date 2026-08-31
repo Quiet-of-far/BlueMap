@@ -38,6 +38,7 @@ import de.bluecolored.bluemap.core.resources.pack.resourcepack.entitystate.Part;
 import de.bluecolored.bluemap.core.resources.pack.resourcepack.model.Element;
 import de.bluecolored.bluemap.core.resources.pack.resourcepack.model.Face;
 import de.bluecolored.bluemap.core.resources.pack.resourcepack.model.Model;
+import de.bluecolored.bluemap.core.resources.pack.resourcepack.model.TextureVariable;
 import de.bluecolored.bluemap.core.resources.pack.resourcepack.texture.Texture;
 import de.bluecolored.bluemap.core.util.Direction;
 import de.bluecolored.bluemap.core.util.Key;
@@ -49,7 +50,10 @@ import de.bluecolored.bluemap.core.world.Entity;
 import de.bluecolored.bluemap.core.world.LightData;
 import de.bluecolored.bluemap.core.world.block.BlockNeighborhood;
 import lombok.Getter;
+import org.jetbrains.annotations.Nullable;
 
+import java.util.List;
+import java.util.Map;
 import java.util.function.Function;
 
 /**
@@ -72,6 +76,8 @@ public class CustomResourceModelRenderer implements EntityRenderer {
     private TileModelView tileModel;
     private int sunLight, blockLight;
     private TintColorProvider tintProvider;
+    private Entity entity;
+    private @Nullable Map<String, List<Key>> textureOverrides;
 
     @SuppressWarnings("unused")
     public CustomResourceModelRenderer(ResourcePack resourcePack, TextureGallery textureGallery, RenderSettings renderSettings) {
@@ -105,6 +111,18 @@ public class CustomResourceModelRenderer implements EntityRenderer {
     }
 
     void render(Entity entity, BlockNeighborhood block, Model model, TintColorProvider tintProvider, TileModelView tileModel) {
+        render(entity, block, model, tintProvider, null, tileModel);
+    }
+
+    /**
+     * Renders the model, optionally applying texture-variable overrides. An override provides
+     * alternative texture candidates (in priority order) that are used when the model's own
+     * texture binding is missing or does not exist in the loaded resource-pack. This keeps
+     * entities visible on older pack versions (e.g. pig/chicken/cow before variants existed)
+     * instead of rendering the purple/black missing texture.
+     */
+    void render(Entity entity, BlockNeighborhood block, Model model, TintColorProvider tintProvider,
+                @Nullable Map<String, List<Key>> textureOverrides, TileModelView tileModel) {
         if (model == null) {
             warnMissingModel(entity, "unknown");
             return;
@@ -113,6 +131,8 @@ public class CustomResourceModelRenderer implements EntityRenderer {
         this.modelResource = model;
         this.tileModel = tileModel;
         this.tintProvider = tintProvider;
+        this.textureOverrides = textureOverrides;
+        this.entity = entity;
 
         // light calculation
         LightData blockLightData = block.getLightData();
@@ -133,11 +153,11 @@ public class CustomResourceModelRenderer implements EntityRenderer {
 
     }
 
-    protected Model resolveModel(Entity entity, String preferredPath, String fallbackPath) {
+    protected Model resolveModel(Entity entity, String preferredPath, @Nullable String fallbackPath) {
         Model model = new ResourcePath<Model>(Key.MINECRAFT_NAMESPACE, preferredPath).getResource(modelProvider);
         if (model != null) return model;
 
-        if (!preferredPath.equals(fallbackPath)) {
+        if (fallbackPath != null && !preferredPath.equals(fallbackPath)) {
             Logger.global.noFloodWarning(
                     "missing-entity-variant-model-" + preferredPath,
                     "Entity model 'minecraft:%s' is missing; falling back to 'minecraft:%s' for %s."
@@ -146,7 +166,7 @@ public class CustomResourceModelRenderer implements EntityRenderer {
             model = new ResourcePath<Model>(Key.MINECRAFT_NAMESPACE, fallbackPath).getResource(modelProvider);
         }
 
-        if (model == null) warnMissingModel(entity, "minecraft:" + fallbackPath);
+        if (model == null) warnMissingModel(entity, "minecraft:" + preferredPath);
         return model;
     }
 
@@ -155,11 +175,50 @@ public class CustomResourceModelRenderer implements EntityRenderer {
         return variant == null || variant.isEmpty() ? prefix + ageName : prefix + ageName + "_" + variant;
     }
 
+    /**
+     * Resolves the texture for a face, considering renderer-provided overrides.
+     * The model's own binding wins if the referenced texture actually exists in the
+     * loaded pack; otherwise the first existing override candidate is used.
+     */
+    private ResourcePath<Texture> resolveTexturePath(TextureVariable variable) {
+        return resolveTexturePath(modelResource, variable, textureOverrides);
+    }
+
+    @Nullable ResourcePath<Texture> resolveTexturePath(
+            Model model, TextureVariable variable, @Nullable Map<String, List<Key>> overrides
+    ) {
+        ResourcePath<Texture> path = variable.getTexturePath(model.getTextures()::get);
+        if (path != null && textureGallery.contains(path)) return path;
+
+        String referenceName = variable.getReferenceName();
+        if (referenceName != null && overrides != null) {
+            List<Key> candidates = overrides.get(referenceName);
+            if (candidates != null) {
+                for (Key candidate : candidates) {
+                    if (textureGallery.contains(candidate)) return new ResourcePath<>(candidate);
+                }
+            }
+        }
+
+        return path; // may be null or point at a texture that is not in the pack
+    }
+
     private static void warnMissingModel(Entity entity, String modelPath) {
         Logger.global.noFloodWarning(
                 "missing-entity-model-" + modelPath,
                 "Skipping %s because entity model '%s' could not be resolved."
                         .formatted(entity.getId().getFormatted(), modelPath)
+        );
+    }
+
+    private void warnMissingTexture(Element element, Direction faceDir, TextureVariable variable) {
+        String textureKey = variable.getReferenceName() != null
+                ? "#" + variable.getReferenceName()
+                : String.valueOf(variable.getTexturePath(modelResource.getTextures()::get));
+        Logger.global.noFloodWarning(
+                "missing-entity-texture-" + entity.getId().getFormatted() + "-" + textureKey,
+                "Skipping a %s face on %s because texture '%s' could not be resolved."
+                        .formatted(faceDir.name().toLowerCase(), entity.getId().getFormatted(), textureKey)
         );
     }
 
@@ -208,6 +267,21 @@ public class CustomResourceModelRenderer implements EntityRenderer {
         Face face = element.getFaces().get(faceDir);
         if (face == null) return;
 
+        // ####### texture
+        // resolve the model's own binding first; if it is unbound or unavailable in the loaded
+        // pack, fall back to renderer-provided overrides (e.g. pre-variant textures)
+        ResourcePath<Texture> texturePath = resolveTexturePath(face.getTexture());
+        if (texturePath == null) {
+            warnMissingTexture(element, faceDir, face.getTexture());
+            return;
+        }
+        int textureId = textureGallery.get(texturePath);
+        if (textureId == 0 && textureGallery.hasSource() && !textureGallery.contains(texturePath)) {
+            // id 0 would be the missing-texture placeholder; skip the face instead
+            warnMissingTexture(element, faceDir, face.getTexture());
+            return;
+        }
+
         // initialize the faces
         tileModel.initialize();
         tileModel.add(2);
@@ -228,9 +302,6 @@ public class CustomResourceModelRenderer implements EntityRenderer {
                 c3.x, c3.y, c3.z
         );
 
-        // ####### texture
-        ResourcePath<Texture> texturePath = face.getTexture().getTexturePath(modelResource.getTextures()::get);
-        int textureId = textureGallery.get(texturePath);
         tileModel.setMaterialIndex(face1, textureId);
         tileModel.setMaterialIndex(face2, textureId);
 

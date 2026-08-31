@@ -36,6 +36,9 @@ import de.bluecolored.bluemap.core.world.Entity;
 import de.bluecolored.bluemap.core.world.block.BlockNeighborhood;
 import de.bluecolored.bluemap.entities.entity.Sheep;
 
+import java.util.List;
+import java.util.Map;
+
 public class SheepRenderer extends CustomResourceModelRenderer {
 
     private final ResourcePath<Model>
@@ -43,6 +46,12 @@ public class SheepRenderer extends CustomResourceModelRenderer {
             SHEEP_BABY = new ResourcePath<>(Key.MINECRAFT_NAMESPACE, "entity/sheep/baby"),
             SHEEP_ADULT_WOOL = new ResourcePath<>(Key.MINECRAFT_NAMESPACE, "entity/sheep/adult_wool"),
             SHEEP_BABY_WOOL = new ResourcePath<>(Key.MINECRAFT_NAMESPACE, "entity/sheep/baby_wool");
+
+    // the wool model binds the post-1.21.5 texture name; older packs use sheep_fur
+    private static final Map<String, List<Key>> WOOL_TEXTURES = Map.of("0", List.of(
+            Key.minecraft("entity/sheep/sheep_fur"),
+            Key.minecraft("entity/sheep/sheep_wool")
+    ));
 
     public SheepRenderer(ResourcePack resourcePack, TextureGallery textureGallery, RenderSettings renderSettings) {
         super(resourcePack, textureGallery, renderSettings);
@@ -69,7 +78,8 @@ public class SheepRenderer extends CustomResourceModelRenderer {
             } else {
                 woolModel = SHEEP_ADULT_WOOL;
             }
-            super.render(entity, block, woolModel.getResource(getModelProvider()), TintColorProvider.NO_TINT, tileModel);
+            super.render(entity, block, woolModel.getResource(getModelProvider()), TintColorProvider.NO_TINT,
+                    WOOL_TEXTURES, tileModel);
         }
 
         // apply part transform

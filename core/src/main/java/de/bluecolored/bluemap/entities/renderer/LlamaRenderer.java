@@ -39,6 +39,8 @@ import de.bluecolored.bluemap.entities.data.ItemStack;
 import de.bluecolored.bluemap.entities.entity.Llama;
 import de.bluecolored.bluemap.entities.entity.TraderLlama;
 
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 public class LlamaRenderer extends CustomResourceModelRenderer {
@@ -46,8 +48,24 @@ public class LlamaRenderer extends CustomResourceModelRenderer {
     private final ResourcePath<Model>
             LLAMA_CHEST = new ResourcePath<>(Key.MINECRAFT_NAMESPACE, "entity/llama/llama_chest");
 
+    // the base fallback model has no texture binding; default to the vanilla default (creamy)
+    private static final Map<String, List<Key>> BASE_TEXTURES = Map.of("0", List.of(
+            Key.minecraft("entity/llama/creamy")
+    ));
+
     public LlamaRenderer(ResourcePack resourcePack, TextureGallery textureGallery, RenderSettings renderSettings) {
         super(resourcePack, textureGallery, renderSettings);
+    }
+
+    /**
+     * Carpet textures moved from <code>entity/llama/decor</code> (pre 1.21.2) to
+     * <code>entity/equipment/llama_body</code>; try both based on what the pack provides.
+     */
+    private static Map<String, List<Key>> carpetTextures(String color) {
+        return Map.of("0", List.of(
+                Key.minecraft("entity/llama/decor/" + color),
+                Key.minecraft("entity/equipment/llama_body/" + color)
+        ));
     }
 
     @Override
@@ -67,8 +85,9 @@ public class LlamaRenderer extends CustomResourceModelRenderer {
             case GRAY -> baseModelPath += "gray";
         }
 
-        ResourcePath<Model> baseModel = new ResourcePath<>(Key.MINECRAFT_NAMESPACE, baseModelPath);
-        super.render(entity, block, baseModel.getResource(getModelProvider()), TintColorProvider.NO_TINT, tileModel);
+        Model baseModel = resolveModel(entity, baseModelPath,
+                "entity/llama/color/llama_" + (isBaby ? "baby_" : "adult_") + "creamy");
+        super.render(entity, block, baseModel, TintColorProvider.NO_TINT, BASE_TEXTURES, tileModel);
 
 
         // chest model (only if adult)
@@ -78,7 +97,7 @@ public class LlamaRenderer extends CustomResourceModelRenderer {
 
 
         // decoration model "entity/llama/carpet/llama_{age}_{color}"
-        String decorationModelPath = "entity/llama/carpet/llama_" + (isBaby ? "baby_" : "adult_");
+        String carpetColor = null;
 
         switch (
                 Optional.ofNullable(llama.getEquipment())
@@ -87,33 +106,34 @@ public class LlamaRenderer extends CustomResourceModelRenderer {
                         .map(Key::getFormatted)
                         .orElse("")
         ) {
-            case "minecraft:black_carpet" -> decorationModelPath += "black";
-            case "minecraft:blue_carpet" ->  decorationModelPath += "blue";
-            case "minecraft:brown_carpet" -> decorationModelPath += "brown";
-            case "minecraft:cyan_carpet" -> decorationModelPath += "cyan";
-            case "minecraft:gray_carpet" -> decorationModelPath += "gray";
-            case "minecraft:green_carpet" -> decorationModelPath += "green";
-            case "minecraft:light_blue_carpet" -> decorationModelPath += "light_blue";
-            case "minecraft:light_gray_carpet" -> decorationModelPath += "light_gray";
-            case "minecraft:lime_carpet" -> decorationModelPath += "lime";
-            case "minecraft:magenta_carpet" -> decorationModelPath += "magenta";
-            case "minecraft:orange_carpet" -> decorationModelPath += "orange";
-            case "minecraft:pink_carpet" -> decorationModelPath += "pink";
-            case "minecraft:purple_carpet" -> decorationModelPath += "purple";
-            case "minecraft:red_carpet" -> decorationModelPath += "red";
-            case "minecraft:white_carpet" -> decorationModelPath += "white";
-            case "minecraft:yellow_carpet" -> decorationModelPath += "yellow";
-            default -> decorationModelPath = null;
+            case "minecraft:black_carpet" -> carpetColor = "black";
+            case "minecraft:blue_carpet" ->  carpetColor = "blue";
+            case "minecraft:brown_carpet" -> carpetColor = "brown";
+            case "minecraft:cyan_carpet" -> carpetColor = "cyan";
+            case "minecraft:gray_carpet" -> carpetColor = "gray";
+            case "minecraft:green_carpet" -> carpetColor = "green";
+            case "minecraft:light_blue_carpet" -> carpetColor = "light_blue";
+            case "minecraft:light_gray_carpet" -> carpetColor = "light_gray";
+            case "minecraft:lime_carpet" -> carpetColor = "lime";
+            case "minecraft:magenta_carpet" -> carpetColor = "magenta";
+            case "minecraft:orange_carpet" -> carpetColor = "orange";
+            case "minecraft:pink_carpet" -> carpetColor = "pink";
+            case "minecraft:purple_carpet" -> carpetColor = "purple";
+            case "minecraft:red_carpet" -> carpetColor = "red";
+            case "minecraft:white_carpet" -> carpetColor = "white";
+            case "minecraft:yellow_carpet" -> carpetColor = "yellow";
         }
 
-        if (decorationModelPath == null && isTraderLlama) {
+        if (carpetColor == null && isTraderLlama) {
             // trader llama without carpet uses special decoration model
-            decorationModelPath = "entity/llama/carpet/llama_" + (isBaby ? "baby" : "adult") + "_trader_llama";
+            carpetColor = "trader_llama";
         }
 
-        if (decorationModelPath != null) {
-            ResourcePath<Model> decorationModel = new ResourcePath<>(Key.MINECRAFT_NAMESPACE, decorationModelPath);
-            super.render(entity, block, decorationModel.getResource(getModelProvider()), TintColorProvider.NO_TINT, tileModel);
+        if (carpetColor != null) {
+            String decorationModelPath = "entity/llama/carpet/llama_" + (isBaby ? "baby_" : "adult_") + carpetColor;
+            Model decorationModel = resolveModel(entity, decorationModelPath, null);
+            super.render(entity, block, decorationModel, TintColorProvider.NO_TINT,
+                    carpetTextures(carpetColor), tileModel);
         }
 
         // apply part transform

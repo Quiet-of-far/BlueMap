@@ -62,6 +62,28 @@ public class TextureGallery {
         this.dirty = true;
     }
 
+    /**
+     * Whether a resource-pack texture-source is attached. Used to distinguish a genuinely missing
+     * texture from a gallery without any pack (e.g. in unit tests).
+     */
+    public boolean hasSource() {
+        return this.textureSource != null;
+    }
+
+    /**
+     * Whether a texture with this resource-path is available, either from the loaded resource-pack
+     * or from dynamically registered textures. Unlike {@link #get(Key)} this never assigns a new id,
+     * so it can be used to check texture availability before rendering.
+     */
+    public boolean contains(@Nullable Key textureResourcePath) {
+        if (textureResourcePath == null) return false;
+        ResourcePool<Texture> source = this.textureSource;
+        if (source != null && source.containsKey(textureResourcePath)) return true;
+        synchronized (this) {
+            return this.textureMappings.containsKey(textureResourcePath);
+        }
+    }
+
     public synchronized int get(@Nullable Key textureResourcePath) {
         if (textureResourcePath == null) textureResourcePath = ResourcePack.MISSING_TEXTURE;
         TextureMapping mapping = textureMappings.get(textureResourcePath);

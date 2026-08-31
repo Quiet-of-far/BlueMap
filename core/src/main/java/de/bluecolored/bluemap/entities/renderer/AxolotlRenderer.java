@@ -27,7 +27,6 @@ package de.bluecolored.bluemap.entities.renderer;
 import de.bluecolored.bluemap.core.map.TextureGallery;
 import de.bluecolored.bluemap.core.map.hires.RenderSettings;
 import de.bluecolored.bluemap.core.map.hires.TileModelView;
-import de.bluecolored.bluemap.core.resources.ResourcePath;
 import de.bluecolored.bluemap.core.resources.pack.resourcepack.ResourcePack;
 import de.bluecolored.bluemap.core.resources.pack.resourcepack.entitystate.Part;
 import de.bluecolored.bluemap.core.resources.pack.resourcepack.model.Model;
@@ -35,6 +34,9 @@ import de.bluecolored.bluemap.core.util.Key;
 import de.bluecolored.bluemap.core.world.Entity;
 import de.bluecolored.bluemap.core.world.block.BlockNeighborhood;
 import de.bluecolored.bluemap.entities.entity.Axolotl;
+
+import java.util.List;
+import java.util.Map;
 
 public class AxolotlRenderer extends CustomResourceModelRenderer {
 
@@ -48,12 +50,16 @@ public class AxolotlRenderer extends CustomResourceModelRenderer {
 
         // base model "entity/axolotl/color/axolotl_{age}_{variant}"
         boolean isBaby = axolotl.getAge() < 0;
-        String variantName = axolotl.getVariant().toString().toLowerCase();
+        String variantName = axolotl.getVariant() == null ?
+                "lucy" : axolotl.getVariant().toString().toLowerCase();
         String modelPath = "entity/axolotl/color/axolotl_" + (isBaby ? "baby_" : "adult_") + variantName;
-        ResourcePath<Model> model = new ResourcePath<>(Key.MINECRAFT_NAMESPACE, modelPath);
+        String fallbackPath = "entity/axolotl/color/axolotl_" + (isBaby ? "baby_" : "adult_") + "lucy";
+        Model model = resolveModel(entity, modelPath, fallbackPath);
 
         // render chosen model
-        super.render(entity, block, model.getResource(getModelProvider()), TintColorProvider.NO_TINT, tileModel);
+        // the base model has no texture binding; default to the lucy (default) variant texture
+        super.render(entity, block, model, TintColorProvider.NO_TINT,
+                Map.of("0", List.of(Key.minecraft("entity/axolotl/axolotl_lucy"))), tileModel);
 
         // apply part transform
         if (part.isTransformed())

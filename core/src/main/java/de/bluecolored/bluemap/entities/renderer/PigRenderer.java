@@ -30,9 +30,13 @@ import de.bluecolored.bluemap.core.map.hires.TileModelView;
 import de.bluecolored.bluemap.core.resources.pack.resourcepack.ResourcePack;
 import de.bluecolored.bluemap.core.resources.pack.resourcepack.entitystate.Part;
 import de.bluecolored.bluemap.core.resources.pack.resourcepack.model.Model;
+import de.bluecolored.bluemap.core.util.Key;
 import de.bluecolored.bluemap.core.world.Entity;
 import de.bluecolored.bluemap.core.world.block.BlockNeighborhood;
 import de.bluecolored.bluemap.entities.entity.Pig;
+
+import java.util.List;
+import java.util.Map;
 
 public class PigRenderer extends CustomResourceModelRenderer {
 
@@ -49,7 +53,12 @@ public class PigRenderer extends CustomResourceModelRenderer {
         Model model = resolveModel(entity, modelPath, fallbackPath);
 
         // render chosen model
-        super.render(entity, block, model, TintColorProvider.NO_TINT, tileModel);
+        // the base model has no variant texture; fall back to the legacy texture on old packs
+        super.render(entity, block, model, TintColorProvider.NO_TINT,
+                Map.of("0", List.of(
+                        Key.minecraft("entity/pig/pig"),
+                        Key.minecraft("entity/pig/temperate_pig")
+                )), tileModel);
 
         // apply part transform
         if (part.isTransformed())

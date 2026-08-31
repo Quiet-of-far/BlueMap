@@ -36,7 +36,15 @@ import de.bluecolored.bluemap.core.world.Entity;
 import de.bluecolored.bluemap.core.world.block.BlockNeighborhood;
 import de.bluecolored.bluemap.entities.entity.Horse;
 
+import java.util.List;
+import java.util.Map;
+
 public class HorseRenderer extends CustomResourceModelRenderer {
+
+    // the base fallback model has no texture binding; default to the vanilla default (white)
+    private static final Map<String, List<Key>> BASE_TEXTURES = Map.of("0", List.of(
+            Key.minecraft("entity/horse/horse_white")
+    ));
 
     public HorseRenderer(ResourcePack resourcePack, TextureGallery textureGallery, RenderSettings renderSettings) {
         super(resourcePack, textureGallery, renderSettings);
@@ -58,10 +66,11 @@ public class HorseRenderer extends CustomResourceModelRenderer {
             case 4 -> baseModelPath += "black";
             case 5 -> baseModelPath += "gray";
             case 6 -> baseModelPath += "darkbrown";
-            default -> baseModelPath += "unknown";
+            default -> baseModelPath += "white";
         }
-        ResourcePath<Model> baseModel = new ResourcePath<>(Key.MINECRAFT_NAMESPACE, baseModelPath);
-        super.render(entity, block, baseModel.getResource(getModelProvider()), TintColorProvider.NO_TINT, tileModel);
+        Model baseModel = resolveModel(entity, baseModelPath,
+                "entity/horse/color/horse_" + (isBaby ? "baby" : "adult") + "_white");
+        super.render(entity, block, baseModel, TintColorProvider.NO_TINT, BASE_TEXTURES, tileModel);
 
 
         // render markings model "entity/horse/markings/horse_markings_{age}_{markings}" if present
