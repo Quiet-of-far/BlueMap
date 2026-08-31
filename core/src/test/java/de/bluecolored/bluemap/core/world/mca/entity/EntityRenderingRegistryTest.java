@@ -45,6 +45,13 @@ class EntityRenderingRegistryTest {
         assertNotNull(EntityType.REGISTRY.get(Key.minecraft("zombie_villager")));
         assertNotNull(EntityRendererType.REGISTRY.get(Key.minecraft("villager")));
         assertNotNull(EntityRendererType.REGISTRY.get(Key.minecraft("wandering_trader")));
+        assertEquals(de.bluecolored.bluemap.entities.entity.VanillaMob.class,
+                EntityType.REGISTRY.get(Key.minecraft("creeper")).getEntityClass());
+        assertEquals(de.bluecolored.bluemap.entities.entity.VanillaMob.class,
+                EntityType.REGISTRY.get(Key.minecraft("wolf")).getEntityClass());
+        assertEquals(de.bluecolored.bluemap.entities.entity.VanillaMob.class,
+                EntityType.REGISTRY.get(Key.minecraft("iron_golem")).getEntityClass());
+        assertNotNull(EntityRendererType.REGISTRY.get(Key.minecraft("vanilla_mob")));
         assertNotNull(EntityRendererType.REGISTRY.get(Key.bluemap("painting")));
     }
 }

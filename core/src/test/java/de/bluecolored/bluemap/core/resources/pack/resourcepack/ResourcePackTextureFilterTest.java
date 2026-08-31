@@ -31,4 +31,14 @@ class ResourcePackTextureFilterTest {
         assertTrue(ResourcePack.isDynamicallyReferencedTexture(Key.minecraft("entity/wandering_trader")));
         assertTrue(ResourcePack.isDynamicallyReferencedTexture(Key.minecraft("entity/zombie_villager/profession/farmer")));
     }
+
+    @Test
+    void keepsPersistentMobVariantAndOverlayTextures() {
+        assertTrue(ResourcePack.isDynamicallyReferencedTexture(Key.minecraft("entity/wolf/wolf_snowy_tame")));
+        assertTrue(ResourcePack.isDynamicallyReferencedTexture(Key.minecraft("entity/rabbit/toast")));
+        assertTrue(ResourcePack.isDynamicallyReferencedTexture(Key.minecraft("entity/parrot/parrot_blue")));
+        assertTrue(ResourcePack.isDynamicallyReferencedTexture(Key.minecraft("entity/panda/brown_panda")));
+        assertTrue(ResourcePack.isDynamicallyReferencedTexture(Key.minecraft("entity/shulker/shulker_red")));
+        assertTrue(ResourcePack.isDynamicallyReferencedTexture(Key.minecraft("entity/creeper/creeper_armor")));
+    }
 }

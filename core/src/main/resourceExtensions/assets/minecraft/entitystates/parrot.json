@@ -1,7 +1,7 @@
 {
   "parts": [
     {
-      "model": "minecraft:entity/generated/parrot"
+      "renderer": "minecraft:vanilla_mob"
     }
   ]
 }

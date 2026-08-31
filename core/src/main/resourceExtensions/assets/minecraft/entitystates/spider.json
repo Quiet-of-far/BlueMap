@@ -1,7 +1,7 @@
 {
   "parts": [
     {
-      "model": "minecraft:entity/generated/spider"
+      "renderer": "minecraft:vanilla_mob"
     }
   ]
 }

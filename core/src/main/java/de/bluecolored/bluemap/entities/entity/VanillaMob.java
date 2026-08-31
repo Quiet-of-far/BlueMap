@@ -1,0 +1,74 @@
+/*
+ * This file is part of BlueMap, licensed under the MIT License (MIT).
+ */
+package de.bluecolored.bluemap.entities.entity;
+
+import de.bluecolored.bluenbt.NBTName;
+import lombok.Getter;
+
+import java.util.List;
+import java.util.Map;
+
+/**
+ * Forward-compatible snapshot of persistent vanilla mob appearance fields.
+ * Fields deliberately use tolerant object types because Mojang migrated a
+ * number of numeric variants to namespaced registry values after 1.20.5.
+ */
+@Getter
+@SuppressWarnings("FieldMayBeFinal")
+public class VanillaMob extends AgeEntity {
+    @NBTName("IsBaby") boolean baby;
+    @NBTName("Variant") Object legacyVariant;
+    @NBTName("variant") Object variant;
+    @NBTName("Type") Object type;
+    @NBTName("RabbitType") int rabbitType;
+    @NBTName("MainGene") Object mainGene;
+    @NBTName("HiddenGene") Object hiddenGene;
+    @NBTName("Color") int color = -1;
+    @NBTName("CollarColor") int collarColor = 14;
+    @NBTName("Size") int size;
+    @NBTName("PhantomSize") int phantomSize;
+    @NBTName("Saddle") boolean saddle;
+    @NBTName("SaddleItem") Map<String, Object> saddleItem = Map.of();
+    @NBTName("ChestedHorse") boolean chested;
+    @NBTName("Powered") boolean powered;
+    @NBTName("powered") boolean poweredLowercase;
+    @NBTName("Angry") boolean angry;
+    @NBTName("AngerTime") int angerTime;
+    @NBTName("Tame") boolean tame;
+    @NBTName("Owner") Object owner;
+    @NBTName("OwnerUUID") Object ownerUuid;
+    @NBTName("HasLeftHorn") boolean hasLeftHorn = true;
+    @NBTName("HasRightHorn") boolean hasRightHorn = true;
+    @NBTName("NoAI") boolean noAi;
+    @NBTName("ArmorItems") List<Map<String, Object>> armorItems = List.of();
+    @NBTName("HandItems") List<Map<String, Object>> handItems = List.of();
+
+    public boolean isBabyState() {
+        return baby || getAge() < 0;
+    }
+
+    public String variantName() {
+        Object value = variant != null ? variant : legacyVariant != null ? legacyVariant : type;
+        if (value == null) return "";
+        String text = value.toString().toLowerCase(java.util.Locale.ROOT);
+        int separator = text.indexOf(':');
+        return separator < 0 ? text : text.substring(separator + 1);
+    }
+
+    public boolean isTamed() {
+        return tame || owner != null || ownerUuid != null;
+    }
+
+    public boolean isAngryState() {
+        return angry || angerTime > 0;
+    }
+
+    public boolean isPoweredState() {
+        return powered || poweredLowercase;
+    }
+
+    public boolean hasSaddle() {
+        return saddle || saddleItem != null && !saddleItem.isEmpty();
+    }
+}

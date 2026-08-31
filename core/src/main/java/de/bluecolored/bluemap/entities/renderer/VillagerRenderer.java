@@ -14,6 +14,7 @@ import de.bluecolored.bluemap.core.resources.pack.resourcepack.model.Element;
 import de.bluecolored.bluemap.core.resources.pack.resourcepack.model.Model;
 import de.bluecolored.bluemap.core.resources.pack.resourcepack.model.TextureVariable;
 import de.bluecolored.bluemap.core.resources.pack.resourcepack.texture.Texture;
+import de.bluecolored.bluemap.core.resources.pack.resourcepack.texture.VillagerHat;
 import de.bluecolored.bluemap.core.util.Key;
 import de.bluecolored.bluemap.core.world.Entity;
 import de.bluecolored.bluemap.core.world.block.BlockNeighborhood;
@@ -27,6 +28,7 @@ import java.awt.image.BufferedImage;
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Predicate;
 
 /** Renders the static villager model with the vanilla texture layers. */
 public class VillagerRenderer extends CustomResourceModelRenderer {
@@ -59,24 +61,34 @@ public class VillagerRenderer extends CustomResourceModelRenderer {
 
         boolean wandering = entity.getId().equals(Key.minecraft("wandering_trader"));
         boolean zombie = entity instanceof ZombieVillager;
-        Key texture = wandering
-                ? Key.minecraft("entity/wandering_trader")
-                : composeVillagerTexture(villager, zombie ? "zombie_villager" : "villager");
         Model model = (wandering ? WANDERING_MODEL : zombie ? ZOMBIE_MODEL : MODEL)
                 .getResource(getModelProvider());
 
-        if (texture == null) {
+        if (wandering) {
+            super.render(entity, block, model, TintColorProvider.NO_TINT, tileModel);
+        } else {
+            String root = zombie ? "zombie_villager" : "villager";
+            VillagerLayers layers = resolveLayers(villager, root);
+            Key bodyTexture = composeVillagerTexture(layers, false);
+            Key hatTexture = composeVillagerTexture(layers, true);
+            if (bodyTexture != null) {
+                super.render(entity, block, withTexture(model, bodyTexture, element -> !isHat(element)),
+                        TintColorProvider.NO_TINT, tileModel);
+            } else {
+                super.render(entity, block, filteredModel(model, element -> !isHat(element)),
+                        TintColorProvider.NO_TINT, tileModel);
+            }
+            if (hatTexture != null) {
+                super.render(entity, block, withTexture(model, hatTexture, VillagerRenderer::isHat),
+                        TintColorProvider.NO_TINT, tileModel);
+            }
+        }
+
+        if (model == null) {
             // Keep the model visible when a custom/resource-pack texture is
             // incomplete. CustomResourceModelRenderer will issue the precise
             // missing-face warning and skip only affected faces.
-            super.render(entity, block, model, TintColorProvider.NO_TINT, tileModel);
-        } else {
-            // The generated model is bound to the base texture.  Replace that
-            // binding for villagers so the composed profession/type image is
-            // actually selected (texture overrides intentionally only win
-            // when a model binding is missing for legacy entity renderers).
-            Model texturedModel = wandering || model == null ? model : withTexture(model, texture);
-            super.render(entity, block, texturedModel, TintColorProvider.NO_TINT, tileModel);
+            return;
         }
 
         // LivingEntityRenderer applies these vanilla model scales around the
@@ -86,19 +98,30 @@ public class VillagerRenderer extends CustomResourceModelRenderer {
         if (part.isTransformed()) tileModel.transform(part.getTransformMatrix());
     }
 
-    private static Model withTexture(Model model, Key texture) {
-        Element[] source = model.getElements();
-        Element[] elements = null;
-        if (source != null) {
-            elements = new Element[source.length];
-            for (int i = 0; i < source.length; i++) {
-                if (source[i] != null) elements[i] = source[i].copy();
-            }
-        }
-        return new Model(Map.of("0", new TextureVariable(new ResourcePath<>(texture))), elements);
+    private static boolean isHat(Element element) {
+        return "hat".equals(element.getName()) || "hat_rim".equals(element.getName())
+                || "hat".equals(element.getVisibilityGroup());
     }
 
-    private Key composeVillagerTexture(Villager villager, String root) {
+    private static Model withTexture(Model model, Key texture, Predicate<Element> include) {
+        Model filtered = filteredModel(model, include);
+        return filtered == null ? null : new Model(
+                Map.of("0", new TextureVariable(new ResourcePath<>(texture))), filtered.getElements()
+        );
+    }
+
+    private static Model filteredModel(Model model, Predicate<Element> include) {
+        if (model == null) return null;
+        Element[] source = model.getElements();
+        if (source == null) return new Model(model.getTextures(), (Element[]) null);
+        java.util.ArrayList<Element> elements = new java.util.ArrayList<>(source.length);
+        for (Element element : source) {
+            if (element != null && include.test(element)) elements.add(element.copy());
+        }
+        return new Model(model.getTextures(), elements.toArray(Element[]::new));
+    }
+
+    private VillagerLayers resolveLayers(Villager villager, String root) {
         String type = villager.getTypeName();
         if (!TYPES.contains(type)) {
             warn("villager-type-" + type, "Unknown villager type '%s'; using plains.".formatted(type));
@@ -110,15 +133,43 @@ public class VillagerRenderer extends CustomResourceModelRenderer {
             profession = "none";
         }
         int level = villager.getVillagerLevel();
-        String cacheKey = root + '/' + type + '/' + profession + '/' + level;
+        boolean adult = villager.getAge() >= 0;
+        Key typeKey = Key.minecraft("entity/" + root + "/type/" + type);
+        Key professionKey = "none".equals(profession) || !adult ? null
+                : Key.minecraft("entity/" + root + "/profession/" + profession);
+        Key levelKey = professionKey == null || "nitwit".equals(profession) ? null
+                : Key.minecraft("entity/" + root + "/profession_level/" + levelName(level));
+
+        VillagerHat typeHat = hatMode(typeKey);
+        VillagerHat professionHat = professionKey == null ? VillagerHat.NONE : hatMode(professionKey);
+        // Exact VillagerProfessionLayer rule: a type hat remains visible when the
+        // profession has no hat, or has a partial hat unless the type hat is full.
+        boolean renderTypeHat = shouldRenderTypeHat(typeHat, professionHat);
+        return new VillagerLayers(root, type, profession, level, typeKey, professionKey, levelKey, renderTypeHat);
+    }
+
+    private VillagerHat hatMode(Key key) {
+        Texture texture = getTextureGallery().getTexture(key);
+        return texture == null ? VillagerHat.NONE : texture.getVillagerHat();
+    }
+
+    static boolean shouldRenderTypeHat(VillagerHat typeHat, VillagerHat professionHat) {
+        return professionHat == VillagerHat.NONE
+                || professionHat == VillagerHat.PARTIAL && typeHat != VillagerHat.FULL;
+    }
+
+    private Key composeVillagerTexture(VillagerLayers layers, boolean hatOnly) {
+        String cacheKey = layers.root + '/' + layers.type + '/' + layers.profession + '/' + layers.level
+                + '/' + (hatOnly ? "hat-" + layers.renderTypeHat : "body");
         Key cached = composedTextures.get(cacheKey);
         if (cached != null) return cached;
-        Key created = createComposite(root, type, profession, level);
+        Key created = createComposite(layers, hatOnly);
         if (created != null) composedTextures.putIfAbsent(cacheKey, created);
         return created;
     }
 
-    private Key createComposite(String root, String type, String profession, int level) {
+    private Key createComposite(VillagerLayers layers, boolean hatOnly) {
+        String root = layers.root;
         Key baseKey = Key.minecraft("entity/" + root + "/" + root);
         Texture baseTexture = getTextureGallery().getTexture(baseKey);
         if (baseTexture == null) return null;
@@ -134,16 +185,12 @@ public class VillagerRenderer extends CustomResourceModelRenderer {
             graphics.drawImage(base, 0, 0, width, height, null);
             graphics.setComposite(AlphaComposite.SrcOver);
 
-            drawLayer(graphics, Key.minecraft("entity/" + root + "/type/" + type), width, height);
-            if (!"none".equals(profession) && !"nitwit".equals(profession)) {
-                drawLayer(graphics, Key.minecraft("entity/" + root + "/profession/" + profession), width, height);
-                drawLayer(graphics, Key.minecraft("entity/" + root + "/profession_level/" + levelName(level)), width, height);
-            } else if ("nitwit".equals(profession)) {
-                drawLayer(graphics, Key.minecraft("entity/" + root + "/profession/nitwit"), width, height);
-            }
+            if (!hatOnly || layers.renderTypeHat) drawLayer(graphics, layers.typeKey, width, height);
+            if (layers.professionKey != null) drawLayer(graphics, layers.professionKey, width, height);
+            if (layers.levelKey != null) drawLayer(graphics, layers.levelKey, width, height);
             graphics.dispose();
             return de.bluecolored.bluemap.core.map.hires.entity.special.SpecialEntityRenderUtil
-                    .registerTextureKey(getTextureGallery(), "villager", result);
+                    .registerTextureKey(getTextureGallery(), hatOnly ? "villager-hat" : "villager-body", result);
         } catch (Exception exception) {
             warn("villager-texture-compose", "Could not compose villager texture: " + exception.getMessage());
             return null;
@@ -177,4 +224,9 @@ public class VillagerRenderer extends CustomResourceModelRenderer {
     private static void warn(String key, String message) {
         if (WARNED.add(key)) Logger.global.noFloodWarning("villager-" + key, message);
     }
+
+    private record VillagerLayers(
+            String root, String type, String profession, int level,
+            Key typeKey, Key professionKey, Key levelKey, boolean renderTypeHat
+    ) {}
 }

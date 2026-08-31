@@ -1,7 +1,7 @@
 {
   "parts": [
     {
-      "model": "minecraft:entity/generated/turtle"
+      "renderer": "minecraft:vanilla_mob"
     }
   ]
 }

@@ -1,7 +1,7 @@
 {
   "parts": [
     {
-      "model": "minecraft:entity/generated/goat"
+      "renderer": "minecraft:vanilla_mob"
     }
   ]
 }

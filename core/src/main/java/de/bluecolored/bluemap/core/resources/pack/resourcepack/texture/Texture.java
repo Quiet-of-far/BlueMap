@@ -49,6 +49,7 @@ public class Texture implements Keyed {
             false,
             "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABAAAAAQCAYAAAAf8/9hAAAAPklEQVR4Xu3MsQkAMAwDQe2/tFPnBB4gpLhG8MpkZpNkZ6AKZKAKZKAKZKAKZKAKZKAKZKAKWg0XD/UPnjg4MbX+EDdeTUwAAAAASUVORK5CYII=",
             null,
+            VillagerHat.NONE,
             null
     );
 
@@ -59,6 +60,7 @@ public class Texture implements Keyed {
     private boolean halfTransparent;
     private String texture;
     @Nullable private AnimationMeta animation;
+    private VillagerHat villagerHat = VillagerHat.NONE;
 
     private transient @Nullable Color colorPremultiplied;
     private transient SoftReference<BufferedImage> textureImage = new SoftReference<>(null);
@@ -72,13 +74,15 @@ public class Texture implements Keyed {
 
     private Texture(
             Key key, Color color, boolean halfTransparent,
-            String texture, @Nullable AnimationMeta animation, @Nullable BufferedImage textureImage
+            String texture, @Nullable AnimationMeta animation, VillagerHat villagerHat,
+            @Nullable BufferedImage textureImage
     ) {
         this.key = key;
         this.color = color.straight();
         this.halfTransparent = halfTransparent;
         this.texture = texture;
         this.animation = animation;
+        this.villagerHat = villagerHat;
         this.textureImage = new SoftReference<>(textureImage);
     }
 
@@ -88,6 +92,7 @@ public class Texture implements Keyed {
         this.halfTransparent = MISSING.halfTransparent;
         this.texture = MISSING.texture;
         this.animation = null;
+        this.villagerHat = VillagerHat.NONE;
     }
 
     @Override
@@ -134,11 +139,20 @@ public class Texture implements Keyed {
         return animation;
     }
 
+    public VillagerHat getVillagerHat() {
+        return villagerHat == null ? VillagerHat.NONE : villagerHat;
+    }
+
     public static Texture from(Key resourcePath, BufferedImage image) throws IOException {
         return from(resourcePath, image, null);
     }
 
     public static Texture from(Key resourcePath, BufferedImage image, @Nullable AnimationMeta animation) throws IOException {
+        return from(resourcePath, image, animation, VillagerHat.NONE);
+    }
+
+    public static Texture from(Key resourcePath, BufferedImage image, @Nullable AnimationMeta animation,
+                               VillagerHat villagerHat) throws IOException {
 
         //check halfTransparency
         boolean halfTransparent = BufferedImageUtil.halfTransparent(image);
@@ -151,7 +165,7 @@ public class Texture implements Keyed {
         ImageIO.write(image, "png", os);
         String base64 = TEXTURE_STRING_PREFIX + Base64.getEncoder().encodeToString(os.toByteArray());
 
-        return new Texture(resourcePath, color, halfTransparent, base64, animation, image);
+        return new Texture(resourcePath, color, halfTransparent, base64, animation, villagerHat, image);
     }
 
     public static Texture missing(Key resourcePath) {

@@ -300,7 +300,9 @@ public class BlueMapService implements Closeable {
             packRoots.addLast(vanillaResourcePack);
 
             try {
-                ResourcePack resourcePack = new ResourcePack(minecraftVersion.getResourcePackVersion());
+                ResourcePack resourcePack = new ResourcePack(
+                        minecraftVersion.getResourcePackVersion(), minecraftVersion.getId()
+                );
                 resourcePack.loadResources(packRoots);
                 this.resourcePack = resourcePack;
             } catch (IOException | RuntimeException e) {

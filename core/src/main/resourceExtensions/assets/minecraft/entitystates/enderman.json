@@ -1,7 +1,7 @@
 {
   "parts": [
     {
-      "model": "minecraft:entity/generated/enderman"
+      "renderer": "minecraft:vanilla_mob"
     }
   ]
 }

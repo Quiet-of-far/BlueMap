@@ -1,7 +1,7 @@
 {
   "parts": [
     {
-      "model": "minecraft:entity/generated/elder_guardian"
+      "renderer": "minecraft:vanilla_mob"
     }
   ]
 }

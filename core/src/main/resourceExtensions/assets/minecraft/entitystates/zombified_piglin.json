@@ -1,7 +1,7 @@
 {
   "parts": [
     {
-      "model": "minecraft:entity/generated/zombified_piglin"
+      "renderer": "minecraft:vanilla_mob"
     }
   ]
 }

@@ -1,7 +1,7 @@
 {
   "parts": [
     {
-      "model": "minecraft:entity/generated/piglin_brute"
+      "renderer": "minecraft:vanilla_mob"
     }
   ]
 }

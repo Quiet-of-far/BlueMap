@@ -88,7 +88,9 @@ public class UnstitchSource extends Source {
                         (int) (region.x * fX), (int) (region.y * fY),
                         (int) (region.width * fX), (int) (region.height * fY)
                 );
-                textures.put(region.sprite, Texture.from(region.sprite, regionImage, texture.getAnimation()));
+                textures.put(region.sprite, Texture.from(
+                        region.sprite, regionImage, texture.getAnimation(), texture.getVillagerHat()
+                ));
             } catch (RasterFormatException e) {
                 Logger.global.logDebug("Failed to unstitch %s into %s because defined region is out of image-bounds: %s".formatted(resource, region.sprite, e));
             }

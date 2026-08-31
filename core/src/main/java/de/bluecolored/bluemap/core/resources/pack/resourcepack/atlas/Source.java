@@ -36,6 +36,7 @@ import de.bluecolored.bluemap.core.resources.adapter.ResourcesGson;
 import de.bluecolored.bluemap.core.resources.pack.ResourcePool;
 import de.bluecolored.bluemap.core.resources.pack.resourcepack.texture.AnimationMeta;
 import de.bluecolored.bluemap.core.resources.pack.resourcepack.texture.Texture;
+import de.bluecolored.bluemap.core.resources.pack.resourcepack.texture.VillagerHat;
 import de.bluecolored.bluemap.core.util.Key;
 import lombok.Getter;
 import org.jetbrains.annotations.Nullable;
@@ -63,8 +64,8 @@ public class Source {
     protected @Nullable Texture loadTexture(Key key, Path file) throws IOException {
         BufferedImage image = loadImage(file);
         if (image == null) return null;
-        AnimationMeta animation = loadAnimation(file);
-        return Texture.from(key, image, animation);
+        TextureMeta meta = loadMeta(file);
+        return Texture.from(key, image, meta.animation(), meta.villagerHat());
     }
 
     protected @Nullable BufferedImage loadImage(Path imageFile) throws IOException {
@@ -75,12 +76,28 @@ public class Source {
     }
 
     protected @Nullable AnimationMeta loadAnimation(Path imageFile) throws IOException {
+        return loadMeta(imageFile).animation();
+    }
+
+    protected TextureMeta loadMeta(Path imageFile) throws IOException {
         Path animationPathFile = imageFile.resolveSibling(imageFile.getFileName() + ".mcmeta");
-        if (!Files.exists(animationPathFile)) return null;
+        if (!Files.exists(animationPathFile)) return new TextureMeta(null, VillagerHat.NONE);
         try (Reader in = Files.newBufferedReader(animationPathFile, StandardCharsets.UTF_8)) {
-            return ResourcesGson.INSTANCE.fromJson(in, AnimationMeta.class);
+            JsonElement root = ResourcesGson.INSTANCE.fromJson(in, JsonElement.class);
+            AnimationMeta animation = ResourcesGson.INSTANCE.fromJson(root, AnimationMeta.class);
+            VillagerHat hat = VillagerHat.NONE;
+            if (root != null && root.isJsonObject()) {
+                JsonElement villager = root.getAsJsonObject().get("villager");
+                if (villager != null && villager.isJsonObject()) {
+                    JsonElement value = villager.getAsJsonObject().get("hat");
+                    if (value != null && value.isJsonPrimitive()) hat = VillagerHat.parse(value.getAsString());
+                }
+            }
+            return new TextureMeta(animation, hat);
         }
     }
+
+    protected record TextureMeta(@Nullable AnimationMeta animation, VillagerHat villagerHat) {}
 
     protected Path getFile(Path root, Key key) {
         return root

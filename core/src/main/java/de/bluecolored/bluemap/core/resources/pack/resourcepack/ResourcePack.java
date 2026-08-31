@@ -47,6 +47,7 @@ import de.bluecolored.bluemap.core.resources.pack.resourcepack.texture.Texture;
 import de.bluecolored.bluemap.core.util.*;
 import de.bluecolored.bluemap.core.world.BlockProperties;
 import lombok.Getter;
+import org.jetbrains.annotations.Nullable;
 
 import javax.imageio.ImageIO;
 import java.io.BufferedReader;
@@ -85,6 +86,8 @@ public class ResourcePack extends Pack {
     @Getter private final ResourcePool<Texture> textures;
     @Getter private final ResourcePool<ColorMap> colormaps;
     @Getter private final FontRegistry fonts;
+    /** The exact client version that supplied this pack, when known. */
+    @Getter private final @Nullable String minecraftVersionId;
 
     private final BlockColorsConfig blockColorsConfig;
     private final BlockPropertiesConfig blockPropertiesConfig;
@@ -95,7 +98,12 @@ public class ResourcePack extends Pack {
     private final Map<Extension<?>, ResourcePackExtension> extensions;
 
     public ResourcePack(PackVersion packVersion) {
+        this(packVersion, null);
+    }
+
+    public ResourcePack(PackVersion packVersion, @Nullable String minecraftVersionId) {
         super(packVersion);
+        this.minecraftVersionId = minecraftVersionId;
 
         this.atlases = new ResourcePool<>();
         this.blockStates = new ResourcePool<>();
@@ -400,7 +408,17 @@ public class ResourcePack extends Pack {
                 || value.equals("entity/zombie_villager/zombie_villager")
                 || value.startsWith("entity/zombie_villager/type/")
                 || value.startsWith("entity/zombie_villager/profession/")
-                || value.startsWith("entity/zombie_villager/profession_level/");
+                || value.startsWith("entity/zombie_villager/profession_level/")
+                // Persistent mob variants and overlays selected from entity NBT.
+                || value.startsWith("entity/wolf/")
+                || value.startsWith("entity/rabbit/")
+                || value.startsWith("entity/parrot/")
+                || value.startsWith("entity/panda/")
+                || value.startsWith("entity/shulker/")
+                || value.startsWith("entity/strider/")
+                || value.equals("entity/creeper/creeper_armor")
+                || value.equals("entity/cow/red_mooshroom")
+                || value.equals("entity/cow/brown_mooshroom");
     }
 
     private Atlas getBlocksAtlas() {

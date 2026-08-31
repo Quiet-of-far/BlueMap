@@ -63,6 +63,26 @@ public class Addon implements Runnable {
 
     @Override
     public void run() {
+        String[] generatedVanillaMobs = {
+                "blaze", "cave_spider", "creeper", "elder_guardian", "ender_dragon", "enderman",
+                "endermite", "evoker", "ghast", "giant", "goat", "hoglin", "illusioner",
+                "magma_cube", "mooshroom", "panda", "parrot", "phantom", "piglin", "piglin_brute",
+                "pillager", "polar_bear", "rabbit", "ravager", "shulker", "silverfish", "slime",
+                "sniffer", "spider", "strider", "turtle", "vindicator", "warden", "witch", "wither",
+                "wolf", "zoglin", "zombified_piglin"
+        };
+        for (String id : generatedVanillaMobs) {
+            EntityType.REGISTRY.register(new EntityType.Impl(Key.minecraft(id), VanillaMob.class));
+        }
+        // These already have hand-authored resource models; registering the
+        // tolerant state carrier still preserves their common age/variant NBT.
+        String[] modeledVanillaMobs = {
+                "allay", "bat", "breeze", "cod", "guardian", "iron_golem",
+                "pufferfish", "salmon", "tadpole", "vex"
+        };
+        for (String id : modeledVanillaMobs) {
+            EntityType.REGISTRY.register(new EntityType.Impl(Key.minecraft(id), VanillaMob.class));
+        }
         EntityType.REGISTRY.register(new EntityType.Impl(Key.minecraft("llama"), Llama.class));
         EntityType.REGISTRY.register(new EntityType.Impl(Key.minecraft("trader_llama"), TraderLlama.class));
         EntityType.REGISTRY.register(new EntityType.Impl(Key.minecraft("bee"), Bee.class));
@@ -145,6 +165,7 @@ public class Addon implements Runnable {
         EntityRendererType.REGISTRY.register(new EntityRendererType.Impl(Key.minecraft("villager"), VillagerRenderer::new));
         EntityRendererType.REGISTRY.register(new EntityRendererType.Impl(Key.minecraft("wandering_trader"), VillagerRenderer::new));
         EntityRendererType.REGISTRY.register(new EntityRendererType.Impl(Key.minecraft("zombie_villager"), VillagerRenderer::new));
+        EntityRendererType.REGISTRY.register(new EntityRendererType.Impl(Key.minecraft("vanilla_mob"), VanillaMobRenderer::new));
         EntityRendererType.REGISTRY.register(new EntityRendererType.Impl(Key.bluemap("block_display"), BlockDisplayRenderer::new));
         EntityRendererType.REGISTRY.register(new EntityRendererType.Impl(Key.bluemap("item_display"), ItemDisplayRenderer::new));
         EntityRendererType.REGISTRY.register(new EntityRendererType.Impl(Key.bluemap("text_display"), TextDisplayRenderer::new));

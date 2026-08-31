@@ -1,5 +1,5 @@
 {
   "parts": [
-    { "model": "minecraft:entity/generated/sniffer" }
+    { "renderer": "minecraft:vanilla_mob" }
   ]
 }

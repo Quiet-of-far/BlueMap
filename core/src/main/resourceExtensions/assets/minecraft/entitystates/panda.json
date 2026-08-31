@@ -1,7 +1,7 @@
 {
   "parts": [
     {
-      "model": "minecraft:entity/generated/panda"
+      "renderer": "minecraft:vanilla_mob"
     }
   ]
 }

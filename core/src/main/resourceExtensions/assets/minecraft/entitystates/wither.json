@@ -1,7 +1,7 @@
 {
   "parts": [
     {
-      "model": "minecraft:entity/generated/wither"
+      "renderer": "minecraft:vanilla_mob"
     }
   ]
 }

@@ -1,7 +1,7 @@
 {
   "parts": [
     {
-      "model": "minecraft:entity/generated/warden"
+      "renderer": "minecraft:vanilla_mob"
     }
   ]
 }

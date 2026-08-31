@@ -148,7 +148,9 @@ public class PalettedPermutationsSource extends Source {
                     }
                 }
 
-                texturePool.put(sprite, Texture.from(sprite, resultImage, texture.getAnimation()));
+                texturePool.put(sprite, Texture.from(
+                        sprite, resultImage, texture.getAnimation(), texture.getVillagerHat()
+                ));
             }
         }
 

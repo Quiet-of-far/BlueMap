@@ -1,7 +1,7 @@
 {
   "parts": [
     {
-      "model": "minecraft:entity/generated/mooshroom"
+      "renderer": "minecraft:vanilla_mob"
     }
   ]
 }

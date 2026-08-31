@@ -1,7 +1,7 @@
 {
   "parts": [
     {
-      "model": "minecraft:entity/generated/ravager"
+      "renderer": "minecraft:vanilla_mob"
     }
   ]
 }

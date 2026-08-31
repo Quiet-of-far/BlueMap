@@ -1,7 +1,7 @@
 {
   "parts": [
     {
-      "model": "minecraft:entity/generated/shulker"
+      "renderer": "minecraft:vanilla_mob"
     }
   ]
 }

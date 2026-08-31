@@ -1,7 +1,7 @@
 {
   "parts": [
     {
-      "model": "minecraft:entity/generated/creeper"
+      "renderer": "minecraft:vanilla_mob"
     }
   ]
 }
