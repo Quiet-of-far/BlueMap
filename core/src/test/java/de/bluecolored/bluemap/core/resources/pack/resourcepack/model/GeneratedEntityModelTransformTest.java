@@ -56,6 +56,28 @@ class GeneratedEntityModelTransformTest {
         assertTrue(rotatedParts > 30, "expected the full rotated-part model set to be audited");
     }
 
+    @Test
+    void copiedElementsRetainTheirBakedTransform() throws IOException {
+        Model model = readModel(modelRoot().resolve("villager.json"));
+        for (Element element : model.getElements()) {
+            Element copy = element.copy();
+            assertNotNull(copy.getTransformMatrix(), element.getName());
+            MatrixM4f expected = element.getTransformMatrix();
+            MatrixM4f actual = copy.getTransformMatrix();
+            assertArrayEquals(new float[]{
+                    expected.m00, expected.m01, expected.m02, expected.m03,
+                    expected.m10, expected.m11, expected.m12, expected.m13,
+                    expected.m20, expected.m21, expected.m22, expected.m23,
+                    expected.m30, expected.m31, expected.m32, expected.m33
+            }, new float[]{
+                    actual.m00, actual.m01, actual.m02, actual.m03,
+                    actual.m10, actual.m11, actual.m12, actual.m13,
+                    actual.m20, actual.m21, actual.m22, actual.m23,
+                    actual.m30, actual.m31, actual.m32, actual.m33
+            }, 0.00001f, element.getName());
+        }
+    }
+
     private static List<Element> elementsNamed(Model model, String name) {
         List<Element> result = new ArrayList<>();
         for (Element element : model.getElements())

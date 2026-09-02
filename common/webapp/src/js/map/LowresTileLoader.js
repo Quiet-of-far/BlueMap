@@ -104,8 +104,8 @@ export class LowresTileLoader {
                             },
                             meshStep: {
                                 value: new Vector2(
-                                    tileSettings.tileSize.x / this.segments.x,
-                                    tileSettings.tileSize.z / this.segments.y
+                                    this.tileSettings.tileSize.x / this.segments.x,
+                                    this.tileSettings.tileSize.z / this.segments.y
                                 )
                             },
                             textureImage: {

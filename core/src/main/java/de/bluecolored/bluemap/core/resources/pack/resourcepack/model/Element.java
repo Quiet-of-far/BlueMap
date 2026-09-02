@@ -106,6 +106,7 @@ public class Element {
         this.lightEmission = copyFrom.lightEmission;
 
         copyFrom.faces.forEach((direction, face) -> this.faces.put(direction, face.copy()));
+        init();
     }
 
     @PostDeserialize
@@ -154,6 +155,16 @@ public class Element {
 
     public Element copy() {
         return new Element(this);
+    }
+
+    /**
+     * Resource inheritance and renderer-side filtering both copy elements.
+     * Keep this accessor defensive so older cached/deserialized resources that
+     * predate the baked transform field can never expose a null matrix.
+     */
+    public MatrixM4f getTransformMatrix() {
+        if (transformMatrix == null) init();
+        return transformMatrix;
     }
 
     boolean isFullCube() {
