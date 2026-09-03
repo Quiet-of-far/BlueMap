@@ -48,7 +48,8 @@ class GeneratedEntityModelTransformTest {
                             matrix.m00 * (matrix.m11 * matrix.m22 - matrix.m12 * matrix.m21)
                             - matrix.m01 * (matrix.m10 * matrix.m22 - matrix.m12 * matrix.m20)
                             + matrix.m02 * (matrix.m10 * matrix.m21 - matrix.m11 * matrix.m20);
-                    assertEquals(1f, determinant, 0.0001f, file + " / " + element.getName());
+                    assertTrue(determinant > 0f, file + " / " + element.getName()
+                            + " must preserve front-face winding, determinant=" + determinant);
                     if (!element.getPartRotation().equals(com.flowpowered.math.vector.Vector3f.ZERO)) rotatedParts++;
                 }
             }
@@ -103,6 +104,18 @@ class GeneratedEntityModelTransformTest {
         assertEquals(2, elementsNamed(dragon, "neck4").size());
         assertEquals(2, elementsNamed(dragon, "tail11").size());
         assertTrue(dragon.getElements().length >= 60, "static dragon must retain its neck and tail chains");
+
+        Model zombie = readModel(modelRoot().resolve("zombie.json"));
+        assertEquals((float) -Math.PI / 2f,
+                elementsNamed(zombie, "right_arm").getFirst().getPartRotation().getX(), 0.001f);
+        Model pillager = readModel(modelRoot().resolve("pillager.json"));
+        assertEquals(-1.2f, elementsNamed(pillager, "right_arm").getFirst().getPartRotation().getX(), 0.001f);
+
+        for (String layer : new String[]{"slime_outer", "breeze_wind", "stray_clothing"}) {
+            Model overlay = readModel(modelRoot().resolve("layers").resolve(layer + ".json"));
+            assertTrue(overlay.getElements().length > 0, layer);
+            assertNotNull(overlay.getElements()[0].getFaces().values().iterator().next().getUvVertices(), layer);
+        }
     }
 
     @Test

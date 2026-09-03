@@ -34,6 +34,8 @@ import lombok.Getter;
 import lombok.ToString;
 
 import java.util.UUID;
+import java.util.List;
+import java.util.Map;
 
 @Getter
 @EqualsAndHashCode
@@ -51,5 +53,23 @@ public class MCAEntity implements Entity {
     @NBTName("Motion") Vector3d motion;
     @NBTName("Rotation") Vector2f rotation;
     @NBTName("Passengers") Entity[] passengers = EMPTY_PASSENGERS;
+    /** Legacy (through 1.21.4) living-entity equipment lists. */
+    @NBTName("HandItems") List<Object> handItems = List.of();
+    @NBTName("ArmorItems") List<Object> armorItems = List.of();
+    /** Component-era named equipment slots. Values remain tolerant NBT maps. */
+    @NBTName("equipment") Map<String, Object> equipmentSlots = Map.of();
+    @NBTName("LeftHanded") boolean leftHanded;
+
+    public ItemStackData getEquipmentItem(String slot) {
+        Object value = equipmentSlots == null ? null : equipmentSlots.get(slot);
+        if (value == null && equipmentSlots != null) value = equipmentSlots.get("minecraft:" + slot);
+        if (value == null && ("mainhand".equals(slot) || "offhand".equals(slot))) {
+            int index = "mainhand".equals(slot) ? 0 : 1;
+            if (handItems != null && handItems.size() > index) value = handItems.get(index);
+        }
+        if (value == null) return null;
+        ItemStackData item = ItemStackData.from(value);
+        return item == null || item.getId() == null || Key.minecraft("air").equals(item.getId()) ? null : item;
+    }
 
 }

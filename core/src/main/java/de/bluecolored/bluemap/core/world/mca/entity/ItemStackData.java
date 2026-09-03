@@ -25,6 +25,7 @@
 package de.bluecolored.bluemap.core.world.mca.entity;
 
 import de.bluecolored.bluemap.core.util.Key;
+import de.bluecolored.bluenbt.NBTName;
 import lombok.Getter;
 
 import java.util.Map;
@@ -34,8 +35,36 @@ import java.util.Map;
 public class ItemStackData {
     Key id = Key.minecraft("air");
     int count = 1;
+    @NBTName("Count") int legacyCount;
     Map<String, Object> tag = Map.of();
     Map<String, Object> components = Map.of();
+
+    public ItemStackData() {}
+
+    public ItemStackData(Key id) {
+        this.id = id;
+    }
+
+    @SuppressWarnings("unchecked")
+    public static ItemStackData from(Object value) {
+        if (value instanceof ItemStackData item) return item;
+        if (!(value instanceof Map<?, ?> map)) return null;
+        Object rawId = map.get("id");
+        if (rawId == null) rawId = map.get("Id");
+        if (rawId == null) return null;
+        ItemStackData item = new ItemStackData(Key.parse(String.valueOf(rawId)));
+        Object count = map.containsKey("count") ? map.get("count") : map.get("Count");
+        if (count instanceof Number number) item.count = number.intValue();
+        Object tag = map.get("tag");
+        if (tag instanceof Map<?, ?> tags) item.tag = (Map<String, Object>) tags;
+        Object components = map.get("components");
+        if (components instanceof Map<?, ?> values) item.components = (Map<String, Object>) values;
+        return item;
+    }
+
+    public int getCount() {
+        return legacyCount > 0 ? legacyCount : count;
+    }
 
     public int mapId() {
         Object value = components.get("minecraft:map_id");

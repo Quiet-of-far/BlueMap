@@ -69,7 +69,35 @@ ASSET_RENDERER_MODELS = {
     "DolphinModel#createBodyLayer": ("dolphin", "entity/dolphin"),
     "SnifferModel#createBodyLayer": ("sniffer", "entity/sniffer/sniffer"),
     "EnderDragonModel#createBodyLayer": ("ender_dragon", "entity/enderdragon/dragon"),
+    "HumanoidModel#createMesh": ("zombie", "entity/zombie/zombie"),
+    "BreezeModel#createBodyLayer": ("breeze", "entity/breeze/breeze"),
 }
+
+# Optional vanilla render layers use their own geometry.  They are emitted
+# below entity/generated/layers and selected at runtime only when the matching
+# texture exists in the active resource pack.
+ASSET_RENDERER_LAYERS = {
+    "SlimeModel#createOuterBodyLayer": ("slime_outer", "entity/slime/slime"),
+    "BreezeModel#createWindLayer": ("breeze_wind", "entity/breeze/breeze_wind"),
+    "WardenModel#createPulsatingSpotsLayer": (
+        "warden_pulsating_spots", "entity/warden/warden_pulsating_spots_1"
+    ),
+    "WitherBossModel#createBodyLayer@inflate=0.5": (
+        "wither_armor", "entity/wither/wither_armor"
+    ),
+    "HumanoidModel#createMesh@grow=0.25": ("stray_clothing", "entity/skeleton/stray_overlay"),
+    "HumanoidModel#createMesh@grow=0.2": ("bogged_clothing", "entity/skeleton/bogged_overlay"),
+    "DrownedModel#createBodyLayer@inflate=0.25": ("drowned_clothing", "entity/zombie/drowned_outer_layer"),
+}
+
+ASSET_RENDERER_VARIANTS = (
+    ("SkeletonModel#createBodyLayer", "skeleton", "entity/skeleton/skeleton"),
+    ("SkeletonModel#createBodyLayer", "stray", "entity/skeleton/stray"),
+    ("SkeletonModel#createBodyLayer@scaled=1.2", "wither_skeleton", "entity/skeleton/wither_skeleton"),
+    ("BoggedModel#createBodyLayer", "bogged", "entity/skeleton/bogged"),
+    ("DrownedModel#createBodyLayer", "drowned", "entity/zombie/drowned"),
+    ("HumanoidModel#createMesh", "husk", "entity/zombie/husk"),
+)
 
 
 def identity():
@@ -257,18 +285,37 @@ def convert_data(data, entity, texture, credit):
 
 def apply_static_pose(entity, root):
     """Fill deterministic setupAnim defaults absent from older layer dumps."""
-    if entity != "cave_spider":
+    rotations = {}
+    if entity == "cave_spider":
+        rotations = {
+            "right_hind_leg": (0.0, math.pi / 4.0, -math.pi / 4.0),
+            "left_hind_leg": (0.0, -math.pi / 4.0, math.pi / 4.0),
+            "right_middle_hind_leg": (0.0, math.pi / 8.0, -0.58119464),
+            "left_middle_hind_leg": (0.0, -math.pi / 8.0, 0.58119464),
+            "right_middle_front_leg": (0.0, -math.pi / 8.0, -0.58119464),
+            "left_middle_front_leg": (0.0, math.pi / 8.0, 0.58119464),
+            "right_front_leg": (0.0, -math.pi / 4.0, -math.pi / 4.0),
+            "left_front_leg": (0.0, math.pi / 4.0, math.pi / 4.0),
+        }
+    elif entity in {"zombie", "zombie_villager", "zombified_piglin", "husk", "drowned"}:
+        rotations = {
+            "right_arm": (-math.pi / 2.0, 0.0, 0.0),
+            "left_arm": (-math.pi / 2.0, 0.0, 0.0),
+        }
+    elif entity in {"skeleton", "stray", "bogged", "wither_skeleton"}:
+        # Deterministic bow-ready stance. Persisted HandItems are attached to
+        # these anchors later; no transient attack animation is guessed.
+        rotations = {
+            "right_arm": (-math.pi / 2.0, -0.10, 0.0),
+            "left_arm": (-math.pi / 2.0, 0.55, 0.0),
+        }
+    elif entity == "pillager":
+        rotations = {
+            "right_arm": (-1.20, -0.35, 0.0),
+            "left_arm": (-1.20, 0.55, 0.0),
+        }
+    if not rotations:
         return
-    rotations = {
-        "right_hind_leg": (0.0, math.pi / 4.0, -math.pi / 4.0),
-        "left_hind_leg": (0.0, -math.pi / 4.0, math.pi / 4.0),
-        "right_middle_hind_leg": (0.0, math.pi / 8.0, -0.58119464),
-        "left_middle_hind_leg": (0.0, -math.pi / 8.0, 0.58119464),
-        "right_middle_front_leg": (0.0, -math.pi / 8.0, -0.58119464),
-        "left_middle_front_leg": (0.0, math.pi / 8.0, 0.58119464),
-        "right_front_leg": (0.0, -math.pi / 4.0, -math.pi / 4.0),
-        "left_front_leg": (0.0, math.pi / 4.0, math.pi / 4.0),
-    }
 
     def visit(part):
         for name, child in part.get("children", {}).items():
@@ -285,12 +332,15 @@ def asset_geometry_as_model(geometry):
     for name, bone in geometry.get("bones", {}).items():
         rotation = bone.get("rotation", [0.0, 0.0, 0.0])
         pivot = bone.get("pivot", [0.0, 0.0, 0.0])
+        bone_scale = bone.get("scale", [1.0, 1.0, 1.0])
+        if isinstance(bone_scale, (int, float)):
+            bone_scale = [bone_scale, bone_scale, bone_scale]
         pose = {
             "x": float(pivot[0]), "y": float(pivot[1]), "z": float(pivot[2]),
             "xRot": math.radians(float(rotation[0])),
             "yRot": math.radians(float(rotation[1])),
             "zRot": math.radians(float(rotation[2])),
-            "scale": [float(value) for value in bone.get("scale", [1.0, 1.0, 1.0])],
+            "scale": [float(value) for value in bone_scale],
         }
         cubes = []
         for cube in bone.get("cubes", []):
@@ -336,6 +386,33 @@ def convert_asset_renderer(manifest, output_dir):
             f"Static vanilla {source_version} geometry extracted by asset-renderer (Apache-2.0); converted for ReBlueMap."
         )
         output = output_dir / f"{entity}.json"
+        output.write_text(json.dumps(converted, indent=2) + "\n")
+        print(output)
+    for geometry_name, entity, texture in ASSET_RENDERER_VARIANTS:
+        geometry = geometries.get(geometry_name)
+        if geometry is None:
+            print(f"warning: missing asset-renderer geometry {geometry_name}", file=sys.stderr)
+            continue
+        converted = convert_data(
+            asset_geometry_as_model(geometry), entity, texture,
+            f"Static vanilla {source_version} geometry extracted by asset-renderer (Apache-2.0); converted for ReBlueMap."
+        )
+        output = output_dir / f"{entity}.json"
+        output.write_text(json.dumps(converted, indent=2) + "\n")
+        print(output)
+    layer_dir = output_dir / "layers"
+    layer_dir.mkdir(parents=True, exist_ok=True)
+    for geometry_name, (layer, texture) in ASSET_RENDERER_LAYERS.items():
+        geometry = geometries.get(geometry_name)
+        if geometry is None:
+            print(f"warning: missing asset-renderer geometry {geometry_name}", file=sys.stderr)
+            continue
+        data = asset_geometry_as_model(geometry)
+        converted = convert_data(
+            data, layer, texture,
+            f"Static vanilla {source_version} layer extracted by asset-renderer (Apache-2.0); converted for ReBlueMap."
+        )
+        output = layer_dir / f"{layer}.json"
         output.write_text(json.dumps(converted, indent=2) + "\n")
         print(output)
 

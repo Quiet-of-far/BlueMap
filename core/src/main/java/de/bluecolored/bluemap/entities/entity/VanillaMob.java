@@ -6,7 +6,6 @@ package de.bluecolored.bluemap.entities.entity;
 import de.bluecolored.bluenbt.NBTName;
 import lombok.Getter;
 
-import java.util.List;
 import java.util.Map;
 
 /**
@@ -41,8 +40,8 @@ public class VanillaMob extends AgeEntity {
     @NBTName("HasLeftHorn") boolean hasLeftHorn = true;
     @NBTName("HasRightHorn") boolean hasRightHorn = true;
     @NBTName("NoAI") boolean noAi;
-    @NBTName("ArmorItems") List<Map<String, Object>> armorItems = List.of();
-    @NBTName("HandItems") List<Map<String, Object>> handItems = List.of();
+    /** Wither spawn/charge timer; non-zero uses the charged armor layer. */
+    @NBTName("Invul") int invulnerableTicks;
 
     public boolean isBabyState() {
         return baby || getAge() < 0;

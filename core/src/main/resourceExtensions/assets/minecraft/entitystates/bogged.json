@@ -1,5 +1,5 @@
 {
   "parts": [
-    { "renderer": "minecraft:bogged" }
+    { "renderer": "minecraft:vanilla_mob" }
   ]
 }

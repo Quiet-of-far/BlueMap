@@ -1,5 +1,5 @@
 {
   "parts": [
-    { "renderer": "minecraft:stray" }
+    { "renderer": "minecraft:vanilla_mob" }
   ]
 }

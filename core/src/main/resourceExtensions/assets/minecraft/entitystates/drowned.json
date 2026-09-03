@@ -1,5 +1,5 @@
 {
   "parts": [
-    { "renderer": "minecraft:drowned" }
+    { "renderer": "minecraft:vanilla_mob" }
   ]
 }

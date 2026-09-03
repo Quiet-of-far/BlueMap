@@ -49,7 +49,18 @@ class VanillaMobResourceAuditTest {
                 }
             }
         }
-        assertEquals(39, stateDriven);
+        assertEquals(47, stateDriven);
+
+        Path layers = models.resolve("layers");
+        for (String layer : new String[]{
+                "slime_outer", "breeze_wind", "warden_pulsating_spots", "wither_armor",
+                "stray_clothing", "bogged_clothing", "drowned_clothing"
+        }) {
+            Path model = layers.resolve(layer + ".json");
+            assertTrue(Files.exists(model), "missing generated vanilla layer " + layer);
+            JsonObject json = JsonParser.parseString(Files.readString(model)).getAsJsonObject();
+            assertTrue(json.has("elements") && !json.getAsJsonArray("elements").isEmpty(), model.toString());
+        }
 
         try (var files = Files.list(models)) {
             for (Path model : files.filter(path -> path.toString().endsWith(".json")).toList()) {

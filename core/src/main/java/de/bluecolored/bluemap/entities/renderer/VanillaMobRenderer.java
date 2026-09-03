@@ -69,6 +69,34 @@ public class VanillaMobRenderer extends CustomResourceModelRenderer {
             Key collar = wolfCollar(mob.getCollarColor());
             if (collar != null) renderOverlay(entity, block, model, collar, tileModel);
         }
+        if (id.equals("spider") || id.equals("cave_spider"))
+            renderOverlay(entity, block, model, Key.minecraft("entity/spider_eyes"), tileModel);
+        if (id.equals("enderman"))
+            renderOverlay(entity, block, model, Key.minecraft("entity/enderman/enderman_eyes"), tileModel);
+        if (id.equals("phantom"))
+            renderOverlay(entity, block, model, Key.minecraft("entity/phantom_eyes"), tileModel);
+        if (id.equals("warden")) {
+            renderOverlay(entity, block, model, Key.minecraft("entity/warden/warden_bioluminescent_layer"), tileModel);
+            renderLayer(entity, block, "warden_pulsating_spots",
+                    Key.minecraft("entity/warden/warden_pulsating_spots_1"), tileModel);
+            renderLayer(entity, block, "warden_pulsating_spots",
+                    Key.minecraft("entity/warden/warden_pulsating_spots_2"), tileModel);
+            renderOverlay(entity, block, model, Key.minecraft("entity/warden/warden_heart"), tileModel);
+        }
+        if (id.equals("slime"))
+            renderLayer(entity, block, "slime_outer", Key.minecraft("entity/slime/slime"), tileModel);
+        if (id.equals("breeze")) {
+            renderLayer(entity, block, "breeze_wind", Key.minecraft("entity/breeze/breeze_wind"), tileModel);
+            renderOverlay(entity, block, model, Key.minecraft("entity/breeze/breeze_eyes"), tileModel);
+        }
+        if (id.equals("wither") && mob.getInvulnerableTicks() > 0)
+            renderLayer(entity, block, "wither_armor", Key.minecraft("entity/wither/wither_armor"), tileModel);
+        if (id.equals("stray"))
+            renderLayer(entity, block, "stray_clothing", Key.minecraft("entity/skeleton/stray_overlay"), tileModel);
+        if (id.equals("bogged"))
+            renderLayer(entity, block, "bogged_clothing", Key.minecraft("entity/skeleton/bogged_overlay"), tileModel);
+        if (id.equals("drowned"))
+            renderLayer(entity, block, "drowned_clothing", Key.minecraft("entity/zombie/drowned_outer_layer"), tileModel);
 
         float scale = scale(id, mob);
         if (scale != 1f) tileModel.scale(scale, scale, scale);
@@ -80,6 +108,15 @@ public class VanillaMobRenderer extends CustomResourceModelRenderer {
         if (getTextureGallery().contains(texture)) {
             super.render(entity, block, bindTexture(geometry, texture), TintColorProvider.NO_TINT, tileModel);
         }
+    }
+
+    private void renderLayer(Entity entity, BlockNeighborhood block, String layer, Key texture,
+                             TileModelView tileModel) {
+        if (!getTextureGallery().contains(texture)) return;
+        Model geometry = new ResourcePath<Model>(Key.MINECRAFT_NAMESPACE, "entity/generated/layers/" + layer)
+                .getResource(getModelProvider());
+        if (geometry != null)
+            super.render(entity, block, bindTexture(geometry, texture), TintColorProvider.NO_TINT, tileModel);
     }
 
     private Key wolfCollar(int color) {
@@ -173,20 +210,33 @@ public class VanillaMobRenderer extends CustomResourceModelRenderer {
     }
 
     private static boolean visiblePart(String id, VanillaMob mob, Element element) {
-        if (!id.equals("goat")) return true;
-        return !("left_horn".equals(element.getName()) && !mob.isHasLeftHorn())
-                && !("right_horn".equals(element.getName()) && !mob.isHasRightHorn());
+        String name = element.getName();
+        if (id.equals("goat")) return !("left_horn".equals(name) && !mob.isHasLeftHorn())
+                && !("right_horn".equals(name) && !mob.isHasRightHorn());
+        if (switch (id) {
+            case "pillager", "vindicator", "evoker", "illusioner" -> true;
+            default -> false;
+        }) {
+            boolean separateArms = id.equals("pillager")
+                    || mob.getEquipmentItem("mainhand") != null || mob.getEquipmentItem("offhand") != null;
+            return separateArms ? !"arms".equals(name)
+                    : !"right_arm".equals(name) && !"left_arm".equals(name) && !"left_shoulder".equals(name);
+        }
+        return true;
     }
 
     private static float scale(String id, VanillaMob mob) {
-        if (id.equals("slime") || id.equals("magma_cube")) return Math.max(1, mob.getSize() + 1) / 2f;
+        if (id.equals("slime") || id.equals("magma_cube")) return Math.max(1, mob.getSize() + 1);
         if (id.equals("phantom")) {
             int size = mob.getPhantomSize() != 0 ? mob.getPhantomSize() : mob.getSize();
             return 1f + Math.max(0, size) * 0.15f;
         }
+        if (id.equals("wither")) return 2f;
+        if (id.equals("elder_guardian")) return 2.35f;
         if (mob.isBabyState() && switch (id) {
             case "goat", "hoglin", "mooshroom", "panda", "piglin", "polar_bear", "rabbit",
-                 "sniffer", "strider", "turtle", "wolf", "zoglin", "zombified_piglin" -> true;
+                 "sniffer", "strider", "turtle", "wolf", "zoglin", "zombified_piglin",
+                 "zombie", "zombie_villager", "husk", "drowned" -> true;
             default -> false;
         }) return 0.5f;
         return 1f;

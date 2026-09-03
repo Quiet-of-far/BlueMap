@@ -1,5 +1,5 @@
 {
   "parts": [
-    { "renderer": "minecraft:wither_skeleton" }
+    { "renderer": "minecraft:vanilla_mob" }
   ]
 }

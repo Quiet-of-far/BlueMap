@@ -31,6 +31,7 @@ import de.bluecolored.bluemap.core.resources.ResourcePath;
 import de.bluecolored.bluemap.core.resources.pack.resourcepack.ResourcePack;
 import de.bluecolored.bluemap.core.resources.pack.resourcepack.entitystate.Part;
 import de.bluecolored.bluemap.core.resources.pack.resourcepack.model.Model;
+import de.bluecolored.bluemap.core.resources.pack.resourcepack.model.TextureVariable;
 import de.bluecolored.bluemap.core.util.Key;
 import de.bluecolored.bluemap.core.world.Entity;
 import de.bluecolored.bluemap.core.world.block.BlockNeighborhood;
@@ -132,8 +133,19 @@ public class LlamaRenderer extends CustomResourceModelRenderer {
         if (carpetColor != null) {
             String decorationModelPath = "entity/llama/carpet/llama_" + (isBaby ? "baby_" : "adult_") + carpetColor;
             Model decorationModel = resolveModel(entity, decorationModelPath, null);
-            super.render(entity, block, decorationModel, TintColorProvider.NO_TINT,
-                    carpetTextures(carpetColor), tileModel);
+            Key decorationTexture = null;
+            for (Key candidate : carpetTextures(carpetColor).get("0")) {
+                if (getTextureGallery().contains(candidate)) {
+                    decorationTexture = candidate;
+                    break;
+                }
+            }
+            if (decorationModel != null && decorationTexture != null) {
+                decorationModel = new Model(Map.of(
+                        "0", new TextureVariable(new ResourcePath<>(decorationTexture))
+                ), decorationModel.getElements());
+                super.render(entity, block, decorationModel, TintColorProvider.NO_TINT, tileModel);
+            }
         }
 
         // apply part transform

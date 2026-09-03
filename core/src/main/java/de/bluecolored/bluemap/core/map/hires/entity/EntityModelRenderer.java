@@ -37,15 +37,18 @@ import de.bluecolored.bluemap.core.world.mca.entity.DisplayEntity;
 import de.bluecolored.bluemap.core.world.mca.entity.ItemFrameEntity;
 import de.bluecolored.bluemap.core.world.mca.entity.PaintingEntity;
 import de.bluecolored.bluemap.core.world.block.BlockNeighborhood;
+import de.bluecolored.bluemap.core.map.hires.entity.special.MobEquipmentRenderer;
 
 public class EntityModelRenderer {
 
     private final ResourcePack resourcePack;
     private final LoadingCache<EntityRendererType, EntityRenderer> entityRenderers;
+    private final MobEquipmentRenderer equipmentRenderer;
 
     public EntityModelRenderer(ResourcePack resourcePack, TextureGallery textureGallery, RenderSettings renderSettings) {
         this.resourcePack = resourcePack;
         this.entityRenderers = Caches.build(type -> type.create(resourcePack, textureGallery, renderSettings));
+        this.equipmentRenderer = new MobEquipmentRenderer(resourcePack, textureGallery, renderSettings);
     }
 
     public void render(Entity entity, BlockNeighborhood block, TileModelView tileModel) {
@@ -63,6 +66,8 @@ public class EntityModelRenderer {
             entityRenderers.get(part.getRenderer())
                     .render(entity, block, part, tileModel.initialize());
         }
+
+        equipmentRenderer.render(entity, block, tileModel.initialize());
 
         tileModel.initialize(modelStart);
 
