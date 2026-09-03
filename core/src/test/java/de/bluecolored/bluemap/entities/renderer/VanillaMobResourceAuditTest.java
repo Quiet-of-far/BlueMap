@@ -49,7 +49,7 @@ class VanillaMobResourceAuditTest {
                 }
             }
         }
-        assertEquals(38, stateDriven);
+        assertEquals(39, stateDriven);
 
         try (var files = Files.list(models)) {
             for (Path model : files.filter(path -> path.toString().endsWith(".json")).toList()) {

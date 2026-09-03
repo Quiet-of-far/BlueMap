@@ -306,17 +306,23 @@ public class CustomResourceModelRenderer implements EntityRenderer {
         tileModel.setMaterialIndex(face2, textureId);
 
         // ####### UV
-        Vector4f uvRaw = face.getUv();
-        float
-                uvx = uvRaw.getX() / 16f,
-                uvy = uvRaw.getY() / 16f,
-                uvz = uvRaw.getZ() / 16f,
-                uvw = uvRaw.getW() / 16f;
+        float[] uvVertices = face.getUvVertices();
+        if (uvVertices != null && uvVertices.length == 8) {
+            for (int i = 0; i < 4; i++)
+                rawUvs[i].set(uvVertices[i * 2] / 16f, uvVertices[i * 2 + 1] / 16f);
+        } else {
+            Vector4f uvRaw = face.getUv();
+            float
+                    uvx = uvRaw.getX() / 16f,
+                    uvy = uvRaw.getY() / 16f,
+                    uvz = uvRaw.getZ() / 16f,
+                    uvw = uvRaw.getW() / 16f;
 
-        rawUvs[0].set(uvx, uvw);
-        rawUvs[1].set(uvz, uvw);
-        rawUvs[2].set(uvz, uvy);
-        rawUvs[3].set(uvx, uvy);
+            rawUvs[0].set(uvx, uvw);
+            rawUvs[1].set(uvz, uvw);
+            rawUvs[2].set(uvz, uvy);
+            rawUvs[3].set(uvx, uvy);
+        }
 
         // face-rotation
         int rotationSteps = Math.floorDiv(face.getRotation(), 90) % 4;

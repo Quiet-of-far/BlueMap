@@ -61,6 +61,9 @@ public class Element {
     /** Entity-model metadata retained for state-dependent part visibility. */
     private String name = "", parent = "", visibilityGroup = "";
     private Vector3f pivot = Vector3f.ZERO, partRotation = Vector3f.ZERO;
+    /** Original ModelPart cube metadata retained for version/state audits. */
+    private Vector3f deformation = Vector3f.ZERO;
+    private boolean mirror;
     private boolean shade = true;
     private int lightEmission = 0;
     private EnumMap<Direction, Face> faces = new EnumMap<>(Direction.class);
@@ -102,6 +105,8 @@ public class Element {
         this.visibilityGroup = copyFrom.visibilityGroup;
         this.pivot = copyFrom.pivot;
         this.partRotation = copyFrom.partRotation;
+        this.deformation = copyFrom.deformation;
+        this.mirror = copyFrom.mirror;
         this.shade = copyFrom.shade;
         this.lightEmission = copyFrom.lightEmission;
 

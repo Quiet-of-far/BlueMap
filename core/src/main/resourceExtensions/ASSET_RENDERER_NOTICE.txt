@@ -1,0 +1,11 @@
+Selected generated static entity geometry under assets/minecraft/models/entity/generated
+was derived from the build-time ASM tables produced by minecraft-library/asset-renderer:
+https://github.com/minecraft-library/asset-renderer
+
+asset-renderer is Copyright 2025 CraftedFury and is licensed under the Apache
+License, Version 2.0. No asset-renderer runtime code or native library is included
+in ReBlueMap; only converted, declarative vanilla geometry is distributed.
+
+Apache License 2.0: https://www.apache.org/licenses/LICENSE-2.0
+The original project's copyright notice is available at:
+https://github.com/minecraft-library/asset-renderer/blob/main/COPYRIGHT.md

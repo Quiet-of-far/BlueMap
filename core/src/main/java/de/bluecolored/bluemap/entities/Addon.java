@@ -102,7 +102,7 @@ public class Addon implements Runnable {
         EntityType.REGISTRY.register(new EntityType.Impl(Key.minecraft("stray"), Stray.class));
         EntityType.REGISTRY.register(new EntityType.Impl(Key.minecraft("bogged"), Bogged.class));
         EntityType.REGISTRY.register(new EntityType.Impl(Key.minecraft("parched"), Parched.class));
-        EntityType.REGISTRY.register(new EntityType.Impl(Key.minecraft("dolphin"), AgeEntity.class));
+        EntityType.REGISTRY.register(new EntityType.Impl(Key.minecraft("dolphin"), VanillaMob.class));
         EntityType.REGISTRY.register(new EntityType.Impl(Key.minecraft("squid"), Squid.class));
         EntityType.REGISTRY.register(new EntityType.Impl(Key.minecraft("glow_squid"), GlowSquid.class));
         EntityType.REGISTRY.register(new EntityType.Impl(Key.minecraft("horse"), Horse.class));

@@ -58,6 +58,19 @@ MODELS = {
     "zombie_villager": ("zombie_villager", "entity/zombie_villager/zombie_villager"),
 }
 
+# Geometry snapshots emitted by minecraft-library/asset-renderer's build-time
+# ASM extractor (Apache-2.0). These entries need runtime-generated bones or
+# corrected modern layer poses that the older EntityModelJson dump does not
+# contain. The manifest path is supplied explicitly; it is never a runtime
+# dependency and no extractor/library code is shipped in the server plugins.
+ASSET_RENDERER_MODELS = {
+    "SpiderModel#createSpiderBodyLayer": ("spider", "entity/spider/spider"),
+    "ParrotModel#createBodyLayer": ("parrot", "entity/parrot/parrot_red_blue"),
+    "DolphinModel#createBodyLayer": ("dolphin", "entity/dolphin"),
+    "SnifferModel#createBodyLayer": ("sniffer", "entity/sniffer/sniffer"),
+    "EnderDragonModel#createBodyLayer": ("ender_dragon", "entity/enderdragon/dragon"),
+}
+
 
 def identity():
     return [[1.0, 0.0, 0.0, 0.0], [0.0, 1.0, 0.0, 0.0],
@@ -71,6 +84,12 @@ def multiply(a, b):
 def translation(x, y, z):
     result = identity()
     result[0][3], result[1][3], result[2][3] = x, y, z
+    return result
+
+
+def scaling(x, y, z):
+    result = identity()
+    result[0][0], result[1][1], result[2][2] = x, y, z
     return result
 
 
@@ -95,11 +114,24 @@ def transform_point(matrix, point):
 
 
 def part_matrix(pose):
-    # ModelPart applies its static Z, Y, X rotations after translating to its pivot.
+    # ModelPart uses Quaternionf.rotationZYX(zRot, yRot, xRot). With column
+    # vectors this is T * Rz * Ry * Rx, not T * Rx * Ry * Rz. The distinction
+    # matters for fins, horns and other parts that rotate on multiple axes.
     result = translation(pose.get("x", 0.0), pose.get("y", 0.0), pose.get("z", 0.0))
-    result = multiply(result, rotation_x(pose.get("xRot", 0.0)))
+    result = multiply(result, rotation_z(pose.get("zRot", 0.0)))
     result = multiply(result, rotation_y(pose.get("yRot", 0.0)))
-    return multiply(result, rotation_z(pose.get("zRot", 0.0)))
+    result = multiply(result, rotation_x(pose.get("xRot", 0.0)))
+    scale = pose.get("scale", [1.0, 1.0, 1.0])
+    return multiply(result, scaling(*scale))
+
+
+def deformation(grow):
+    """Return ModelPart CubeDeformation's independent XYZ growth."""
+    if isinstance(grow, dict):
+        return [float(grow.get("growX", 0.0)), float(grow.get("growY", 0.0)),
+                float(grow.get("growZ", 0.0))]
+    value = float(grow or 0.0)
+    return [value, value, value]
 
 
 def walk_parts(part, name="root", parent="", parent_matrix=None, cubes=None):
@@ -112,16 +144,9 @@ def walk_parts(part, name="root", parent="", parent_matrix=None, cubes=None):
     for cube in part.get("cubes", []):
         origin = cube.get("origin", [0, 0, 0])
         dimensions = cube.get("dimensions", [0, 0, 0])
-        grow = cube.get("grow", 0.0)
-        lo = [origin[i] - grow for i in range(3)]
-        hi = [origin[i] + dimensions[i] + grow for i in range(3)]
-        # A few vanilla models use zero-thickness planes (dragon wings,
-        # warden tendrils, strider legs). BlueMap elements are box primitives;
-        # give those planes a sub-pixel thickness so their faces survive
-        # triangulation and browser back-face culling.
-        for axis in range(3):
-            if hi[axis] <= lo[axis]:
-                hi[axis] = lo[axis] + 0.01
+        grow = deformation(cube.get("grow", 0.0))
+        lo = [origin[i] - grow[i] for i in range(3)]
+        hi = [origin[i] + dimensions[i] + grow[i] for i in range(3)]
         cubes.append({
             "name": name,
             "parent": parent,
@@ -129,6 +154,9 @@ def walk_parts(part, name="root", parent="", parent_matrix=None, cubes=None):
             "matrix": matrix,
             "lo": lo,
             "hi": hi,
+            # Cube deformation changes positions, never the authored UV net.
+            "dimensions": [float(value) for value in dimensions],
+            "deformation": grow,
             "uv": cube.get("texCoord", {"u": 0, "v": 0}),
             "mirror": cube.get("mirror", False),
         })
@@ -137,26 +165,42 @@ def walk_parts(part, name="root", parent="", parent_matrix=None, cubes=None):
     return cubes
 
 
-def face_uv(u, v, dx, dy, dz, side, tw, th):
-    # Vanilla ModelPart's six-face net, converted to the 0..16 BlueMap UV range.
+def face_uv(u, v, dx, dy, dz, side, tw, th, mirror=False):
+    """Exact ModelPart.Cube UVs in BlueMap c0/c1/c2/c3 corner order."""
+    # BlueMap reflects ModelPart's downward-positive Y. Consequently the
+    # geometric UP face receives ModelPart DOWN's UV slot and vice versa.
     if side == "north": p = (u + dz, v + dz, u + dz + dx, v + dz + dy)
     elif side == "east": p = (u, v + dz, u + dz, v + dz + dy)
     elif side == "south": p = (u + dz + dx + dz, v + dz, u + dz + dx + dz + dx, v + dz + dy)
     elif side == "west": p = (u + dz + dx, v + dz, u + dz + dx + dz, v + dz + dy)
-    elif side == "up": p = (u + dz, v, u + dz + dx, v + dz)
+    elif side == "down": p = (u + dz, v, u + dz + dx, v + dz)
     else: p = (u + dz + dx, v, u + dz + dx + dx, v + dz)
-    return [p[0] * 16.0 / tw, p[1] * 16.0 / th, p[2] * 16.0 / tw, p[3] * 16.0 / th]
+
+    u1, v1, u2, v2 = (p[0] * 16.0 / tw, p[1] * 16.0 / th,
+                       p[2] * 16.0 / tw, p[3] * 16.0 / th)
+    # ModelPart's quad order is reversed by the Y reflection. At the same
+    # physical corners its order is q3,q2,q1,q0. A mirrored cube reverses U.
+    corners = [u2, v2, u1, v2, u1, v1, u2, v1]
+    if mirror:
+        corners = [u1, v2, u2, v2, u2, v1, u1, v1]
+    return [u2 if not mirror else u1, v1, u1 if not mirror else u2, v2], corners
 
 
 def convert(source, entity, texture):
     data = json.loads(source.read_text())
+    return convert_data(data, entity, texture,
+                        "Static reference geometry from EntityModelJson (MIT); converted for ReBlueMap.")
+
+
+def convert_data(data, entity, texture, credit):
     material = data.get("material", {})
     tw = float(material.get("xTexSize", 64))
     th = float(material.get("yTexSize", 32))
     root = data.get("mesh", {}).get("root", {})
+    apply_static_pose(entity, root)
     cubes = walk_parts(root)
     if not cubes:
-        raise ValueError(f"{source} has no cubes")
+        raise ValueError(f"{entity} has no cubes")
 
     # EntityModelJson uses a downward-positive model Y. Find the transformed
     # lowest point so the final BlueMap model remains anchored at its feet.
@@ -183,13 +227,11 @@ def convert(source, entity, texture):
         x0, x1 = lo[0], hi[0]
         y0, y1 = -hi[1], -lo[1]
         z0, z1 = lo[2], hi[2]
-        dx, dy, dz = hi[0] - lo[0], hi[1] - lo[1], hi[2] - lo[2]
+        dx, dy, dz = cube["dimensions"]
         faces = {}
         for side in ("north", "east", "south", "west", "up", "down"):
-            uv = face_uv(u, v, dx, dy, dz, side, tw, th)
-            if mirror:
-                uv[0], uv[2] = uv[2], uv[0]
-            faces[side] = {"uv": uv, "texture": "#0"}
+            uv, uv_vertices = face_uv(u, v, dx, dy, dz, side, tw, th, mirror)
+            faces[side] = {"uv": uv, "uv_vertices": uv_vertices, "texture": "#0"}
         baked_transform = multiply(multiply(to_bluemap, cube["matrix"]), reflect_y)
         pose = cube["pose"]
         elements.append({
@@ -198,22 +240,115 @@ def convert(source, entity, texture):
             "visibility_group": cube["name"],
             "pivot": [pose.get("x", 0.0), pose.get("y", 0.0), pose.get("z", 0.0)],
             "part_rotation": [pose.get("xRot", 0.0), pose.get("yRot", 0.0), pose.get("zRot", 0.0)],
+            "deformation": cube["deformation"],
+            "mirror": mirror,
             "transform": [value for row in baked_transform for value in row],
             "from": [x0, y0, z0],
             "to": [x1, y1, z1],
             "faces": faces,
         })
     return {
-        "credit": "Static reference geometry from EntityModelJson (MIT); converted for ReBlueMap.",
+        "credit": credit,
         "texture_size": [int(tw), int(th)],
         "textures": {"0": texture},
         "elements": elements,
     }
 
 
+def apply_static_pose(entity, root):
+    """Fill deterministic setupAnim defaults absent from older layer dumps."""
+    if entity != "cave_spider":
+        return
+    rotations = {
+        "right_hind_leg": (0.0, math.pi / 4.0, -math.pi / 4.0),
+        "left_hind_leg": (0.0, -math.pi / 4.0, math.pi / 4.0),
+        "right_middle_hind_leg": (0.0, math.pi / 8.0, -0.58119464),
+        "left_middle_hind_leg": (0.0, -math.pi / 8.0, 0.58119464),
+        "right_middle_front_leg": (0.0, -math.pi / 8.0, -0.58119464),
+        "left_middle_front_leg": (0.0, math.pi / 8.0, 0.58119464),
+        "right_front_leg": (0.0, -math.pi / 4.0, -math.pi / 4.0),
+        "left_front_leg": (0.0, math.pi / 4.0, math.pi / 4.0),
+    }
+
+    def visit(part):
+        for name, child in part.get("children", {}).items():
+            if name in rotations:
+                x, y, z = rotations[name]
+                child.setdefault("partPose", {}).update({"xRot": x, "yRot": y, "zRot": z})
+            visit(child)
+    visit(root)
+
+
+def asset_geometry_as_model(geometry):
+    """Adapt asset-renderer's flat build-time bone table to the EMJ tree shape."""
+    nodes = {}
+    for name, bone in geometry.get("bones", {}).items():
+        rotation = bone.get("rotation", [0.0, 0.0, 0.0])
+        pivot = bone.get("pivot", [0.0, 0.0, 0.0])
+        pose = {
+            "x": float(pivot[0]), "y": float(pivot[1]), "z": float(pivot[2]),
+            "xRot": math.radians(float(rotation[0])),
+            "yRot": math.radians(float(rotation[1])),
+            "zRot": math.radians(float(rotation[2])),
+            "scale": [float(value) for value in bone.get("scale", [1.0, 1.0, 1.0])],
+        }
+        cubes = []
+        for cube in bone.get("cubes", []):
+            uv = cube.get("uv", [0, 0])
+            cubes.append({
+                "origin": cube.get("origin", [0, 0, 0]),
+                "dimensions": cube.get("size", [0, 0, 0]),
+                "texCoord": {"u": uv[0], "v": uv[1]},
+                "grow": cube.get("grow", 0.0),
+                "mirror": cube.get("mirror", False),
+            })
+        nodes[name] = {"partPose": pose, "cubes": cubes, "children": {}}
+
+    root = {"children": {}}
+    for name, bone in geometry.get("bones", {}).items():
+        parent = bone.get("parent")
+        if parent and parent in nodes:
+            nodes[parent]["children"][name] = nodes[name]
+        else:
+            root["children"][name] = nodes[name]
+    return {
+        "mesh": {"root": root},
+        "material": {
+            "xTexSize": geometry.get("texture_size", [64, 32])[0],
+            "yTexSize": geometry.get("texture_size", [64, 32])[1],
+        },
+    }
+
+
+def convert_asset_renderer(manifest, output_dir):
+    table = json.loads(manifest.read_text())
+    geometries = table.get("geometries", table)
+    output_dir.mkdir(parents=True, exist_ok=True)
+    source_version = table.get("source_version", "unknown")
+    for geometry_name, (entity, texture) in ASSET_RENDERER_MODELS.items():
+        geometry = geometries.get(geometry_name)
+        if geometry is None:
+            print(f"warning: missing asset-renderer geometry {geometry_name}", file=sys.stderr)
+            continue
+        data = asset_geometry_as_model(geometry)
+        converted = convert_data(
+            data, entity, texture,
+            f"Static vanilla {source_version} geometry extracted by asset-renderer (Apache-2.0); converted for ReBlueMap."
+        )
+        output = output_dir / f"{entity}.json"
+        output.write_text(json.dumps(converted, indent=2) + "\n")
+        print(output)
+
+
 def main():
+    if len(sys.argv) == 4 and sys.argv[1] == "--asset-renderer":
+        convert_asset_renderer(Path(sys.argv[2]), Path(sys.argv[3]))
+        return
     if len(sys.argv) not in (3, 4):
-        raise SystemExit("usage: convert_entity_model_json.py <source-dir> <output-dir> [entitystate-dir]")
+        raise SystemExit(
+            "usage: convert_entity_model_json.py <source-dir> <output-dir> [entitystate-dir]\n"
+            "   or: convert_entity_model_json.py --asset-renderer <entity_geometry.json> <output-dir>"
+        )
     source_dir, output_dir = map(Path, sys.argv[1:3])
     state_dir = Path(sys.argv[3]) if len(sys.argv) == 4 else None
     output_dir.mkdir(parents=True, exist_ok=True)

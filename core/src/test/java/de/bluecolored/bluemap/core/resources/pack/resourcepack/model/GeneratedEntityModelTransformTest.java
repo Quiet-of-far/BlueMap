@@ -78,6 +78,63 @@ class GeneratedEntityModelTransformTest {
         }
     }
 
+    @Test
+    void usesVanillaStaticPosesForProblematicModels() throws IOException {
+        Model spider = readModel(modelRoot().resolve("spider.json"));
+        assertEquals(8, elementsWithRotation(spider));
+        assertEquals((float) -Math.PI / 4f,
+                elementsNamed(spider, "right_front_leg").getFirst().getPartRotation().getZ(), 0.001f);
+
+        Model parrot = readModel(modelRoot().resolve("parrot.json"));
+        assertEquals(0.4937f, elementsNamed(parrot, "body").getFirst().getPartRotation().getX(), 0.001f);
+        assertEquals((float) -Math.PI,
+                elementsNamed(parrot, "left_wing").getFirst().getPartRotation().getY(), 0.001f);
+
+        Model dolphin = readModel(modelRoot().resolve("dolphin.json"));
+        MatrixM4f fin = elementsNamed(dolphin, "left_fin").getFirst().getTransformMatrix();
+        assertEquals(0.4330127f, fin.m01, 0.0001f);
+        assertEquals(-0.8660254f, fin.m10, 0.0001f);
+        assertEquals(-0.8660254f, fin.m21, 0.0001f);
+        assertTrue(Math.abs(fin.m01) > 0.4f && Math.abs(fin.m12) > 0.4f,
+                "multi-axis fin rotation must use ModelPart's ZYX order");
+
+        Model dragon = readModel(modelRoot().resolve("ender_dragon.json"));
+        assertEquals(2, elementsNamed(dragon, "neck0").size());
+        assertEquals(2, elementsNamed(dragon, "neck4").size());
+        assertEquals(2, elementsNamed(dragon, "tail11").size());
+        assertTrue(dragon.getElements().length >= 60, "static dragon must retain its neck and tail chains");
+    }
+
+    @Test
+    void keepsExactEntityUvsDeformationAndZeroThicknessPlanes() throws IOException {
+        Model villager = readModel(modelRoot().resolve("villager.json"));
+        Face north = elementsNamed(villager, "head").getFirst().getFaces()
+                .get(de.bluecolored.bluemap.core.util.Direction.NORTH);
+        assertNotNull(north.getUvVertices());
+        assertEquals(8, north.getUvVertices().length);
+        assertNotEquals(north.getUvVertices()[0], north.getUvVertices()[2],
+                "per-vertex U coordinates must preserve ModelPart orientation");
+
+        Model sniffer = readModel(modelRoot().resolve("sniffer.json"));
+        boolean hasZeroThickness = false;
+        for (Element element : sniffer.getElements()) {
+            if (element.getFrom().getX() == element.getTo().getX()
+                    || element.getFrom().getY() == element.getTo().getY()
+                    || element.getFrom().getZ() == element.getTo().getZ()) {
+                hasZeroThickness = true;
+                break;
+            }
+        }
+        assertTrue(hasZeroThickness, "no-cull entity planes must not be inflated to artificial boxes");
+    }
+
+    private static int elementsWithRotation(Model model) {
+        int count = 0;
+        for (Element element : model.getElements())
+            if (!element.getPartRotation().equals(com.flowpowered.math.vector.Vector3f.ZERO)) count++;
+        return count;
+    }
+
     private static List<Element> elementsNamed(Model model, String name) {
         List<Element> result = new ArrayList<>();
         for (Element element : model.getElements())

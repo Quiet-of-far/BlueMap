@@ -51,6 +51,8 @@ class EntityRenderingRegistryTest {
                 EntityType.REGISTRY.get(Key.minecraft("wolf")).getEntityClass());
         assertEquals(de.bluecolored.bluemap.entities.entity.VanillaMob.class,
                 EntityType.REGISTRY.get(Key.minecraft("iron_golem")).getEntityClass());
+        assertEquals(de.bluecolored.bluemap.entities.entity.VanillaMob.class,
+                EntityType.REGISTRY.get(Key.minecraft("dolphin")).getEntityClass());
         assertNotNull(EntityRendererType.REGISTRY.get(Key.minecraft("vanilla_mob")));
         assertNotNull(EntityRendererType.REGISTRY.get(Key.bluemap("painting")));
     }

@@ -45,6 +45,13 @@ public class Face {
     private static final TextureVariable DEFAULT_TEXTURE = new TextureVariable(ResourcePack.MISSING_TEXTURE);
 
     private Vector4f uv;
+    /**
+     * Optional UV coordinates for the four geometric corners, in renderer
+     * c0/c1/c2/c3 order. Entity cubes use this to retain ModelPart's exact
+     * per-vertex mapping after the model coordinate system is reflected into
+     * BlueMap coordinates. Ordinary block models continue to use {@link #uv}.
+     */
+    private float[] uvVertices;
     private TextureVariable texture = DEFAULT_TEXTURE;
     private Direction cullface;
     private int rotation = 0;
@@ -67,6 +74,7 @@ public class Face {
 
     private Face(Face copyFrom) {
         this.uv = copyFrom.uv;
+        this.uvVertices = copyFrom.uvVertices == null ? null : copyFrom.uvVertices.clone();
         this.texture = copyFrom.texture.copy();
         this.cullface = copyFrom.cullface;
         this.rotation = copyFrom.rotation;

@@ -1,5 +1,5 @@
 {
   "parts": [
-    { "renderer": "minecraft:dolphin" }
+    { "renderer": "minecraft:vanilla_mob" }
   ]
 }
