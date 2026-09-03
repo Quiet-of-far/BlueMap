@@ -29,4 +29,19 @@ class MapQuadUvTest {
         assertArrayEquals(new float[]{1f, 1f, 0f, 1f, 0f, 0f},
                 Arrays.copyOf(model.uv, 6), 0f);
     }
+
+    @Test
+    void backFacingTextKeepsAReadableHorizontalAxis() {
+        ArrayTileModel model = new ArrayTileModel(2);
+        TileModelView view = new TileModelView(model);
+
+        SpecialEntityRenderUtil.addQuad(
+                view, 0, -0.5f, -0.25f, 0.5f, 0.25f, 0f, 15, 15, true
+        );
+
+        // The first back-facing vertex is at maxX (screen-left for a viewer on
+        // -Z) and therefore has U=0. Winding changes, text direction does not.
+        assertArrayEquals(new float[]{0f, 1f, 1f, 1f, 1f, 0f},
+                Arrays.copyOf(model.uv, 6), 0f);
+    }
 }

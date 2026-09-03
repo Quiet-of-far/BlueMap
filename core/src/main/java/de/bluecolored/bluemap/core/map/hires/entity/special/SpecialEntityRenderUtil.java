@@ -131,8 +131,12 @@ public final class SpecialEntityRenderUtil {
             setTriangle(model, first, material, minX,minY,z,maxX,minY,z,maxX,maxY,z, 0,1,1,1,1,0,skyLight,blockLight);
             setTriangle(model, first + 1, material, minX,minY,z,maxX,maxY,z,minX,maxY,z, 0,1,1,0,0,0,skyLight,blockLight);
         } else {
-            setTriangle(model, first, material, maxX,minY,z,minX,minY,z,minX,maxY,z, 1,1,0,1,0,0,skyLight,blockLight);
-            setTriangle(model, first + 1, material, maxX,minY,z,minX,maxY,z,maxX,maxY,z, 1,1,0,0,1,0,skyLight,blockLight);
+            // Looking at the back of a sign, world +X is screen-left. Keep the
+            // text's U axis screen-left to screen-right while reversing only
+            // the triangle winding. Reversing positions and UVs together would
+            // mirror every line on the back face.
+            setTriangle(model, first, material, maxX,minY,z,minX,minY,z,minX,maxY,z, 0,1,1,1,1,0,skyLight,blockLight);
+            setTriangle(model, first + 1, material, maxX,minY,z,minX,maxY,z,maxX,maxY,z, 0,1,1,0,0,0,skyLight,blockLight);
         }
     }
 
@@ -178,8 +182,11 @@ public final class SpecialEntityRenderUtil {
         if (component == null) return "";
         if (component instanceof String string) {
             try {
-                if (string.startsWith("{") || string.startsWith("["))
-                    return plainText(JsonParser.parseString(string));
+                // Modern sign NBT stores each line as a serialized chat
+                // component. A plain JSON string is therefore written as
+                // \"text\" (and an empty line as \"\"). Parse every valid JSON
+                // value, while retaining non-JSON legacy text verbatim.
+                return plainText(JsonParser.parseString(string));
             } catch (RuntimeException ignored) {}
             return string;
         }

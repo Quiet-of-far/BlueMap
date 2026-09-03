@@ -19,6 +19,15 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class SpecialEntityRenderUtilTest {
 
     @Test
+    void decodesSerializedAndLegacySignComponents() {
+        assertEquals("text", SpecialEntityRenderUtil.plainText("\"text\""));
+        assertEquals("", SpecialEntityRenderUtil.plainText("\"\""));
+        assertEquals("hello!", SpecialEntityRenderUtil.plainText(
+                "{\"text\":\"hello\",\"extra\":[{\"text\":\"!\"}]}"));
+        assertEquals("legacy text", SpecialEntityRenderUtil.plainText("legacy text"));
+    }
+
+    @Test
     void rendersSignsOnAStableFourLineCanvas() {
         BufferedImage image = SpecialEntityRenderUtil.renderSignText(
                 List.of("BlueMap", "sign", "text", "test"),

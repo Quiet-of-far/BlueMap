@@ -6,6 +6,8 @@
  */
 package de.bluecolored.bluemap.core.map.hires.block;
 
+import de.bluecolored.bluemap.core.map.hires.ArrayTileModel;
+import de.bluecolored.bluemap.core.map.hires.TileModelView;
 import de.bluecolored.bluemap.core.util.Key;
 import org.junit.jupiter.api.Test;
 
@@ -35,5 +37,14 @@ class BlockEntityOverlayRendererTest {
         assertFalse(ResourceModelRenderer.usesBannerMaterial(-1, 0));
         assertFalse(ResourceModelRenderer.usesBannerMaterial(12, -1));
         assertTrue(ResourceModelRenderer.usesBannerMaterial(12, 0));
+    }
+
+    @Test
+    void enchantingTableBookHasCoversPagesAndASeam() {
+        ArrayTileModel tileModel = new ArrayTileModel(60);
+
+        BlockEntityOverlayRenderer.addEnchantingBook(new TileModelView(tileModel), 7, 12, 9);
+
+        assertEquals(60, tileModel.size());
     }
 }

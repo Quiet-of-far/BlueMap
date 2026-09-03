@@ -88,9 +88,13 @@ final class BlockEntityOverlayRenderer {
 
     void render(BlockNeighborhood block, TileModelView model) {
         String blockName = block.getBlockState().getId().getValue();
-        if (!blockName.contains("sign")) return;
-        BlockEntity blockEntity = block.getBlockEntity();
-        if (blockEntity instanceof SignBlockEntity sign) renderSign(block, sign, model);
+        if (blockName.contains("sign")) {
+            BlockEntity blockEntity = block.getBlockEntity();
+            if (blockEntity instanceof SignBlockEntity sign) renderSign(block, sign, model);
+            return;
+        }
+
+        if (blockName.equals("enchanting_table")) renderEnchantingBook(block, model);
     }
 
     int bannerMaterial(BlockNeighborhood block) {
@@ -126,18 +130,70 @@ final class BlockEntityOverlayRenderer {
                 BufferedImage image = signTexture(front);
                 int material = SpecialEntityRenderUtil.registerTexture(textureGallery, "sign", image);
                 SpecialEntityRenderUtil.addQuad(model, material, minX,minY,maxX,maxY,
-                        hanging ? minZ - 0.002f : maxZ + 0.002f, lights[0],
-                        front.isHasGlowingText() ? 15 : lights[1],hanging);
+                        maxZ + 0.002f, lights[0],
+                        front.isHasGlowingText() ? 15 : lights[1],false);
             }
             SignBlockEntity.TextData back = sign.getBackText();
             if (back != null) {
                 BufferedImage image = signTexture(back);
                 int material = SpecialEntityRenderUtil.registerTexture(textureGallery, "sign", image);
                 SpecialEntityRenderUtil.addQuad(model, material, minX,minY,maxX,maxY,
-                        hanging ? maxZ + 0.002f : minZ - 0.002f, lights[0],
-                        back.isHasGlowingText() ? 15 : lights[1],!hanging);
+                        minZ - 0.002f, lights[0],
+                        back.isHasGlowingText() ? 15 : lights[1],true);
             }
         } catch (Exception ignored) {}
+    }
+
+    /**
+     * Renders the non-persistent enchanting-table book animation at a stable,
+     * open pose. The overlay is authored in block-local coordinates, so the
+     * surrounding block renderer can apply its variant transform exactly once.
+     */
+    private void renderEnchantingBook(BlockNeighborhood block, TileModelView model) {
+        Key texture = Key.minecraft("entity/enchanting_table_book");
+        if (textureGallery.hasSource() && !textureGallery.contains(texture)) {
+            Logger.global.noFloodWarning("missing-enchanting-table-book-texture",
+                    "Skipping enchanting-table book because texture 'minecraft:entity/enchanting_table_book' is missing.");
+            return;
+        }
+
+        int material = textureGallery.get(texture);
+        int[] lights = decorationLight(block);
+        addEnchantingBook(model, material, lights[0], lights[1]);
+    }
+
+    static void addEnchantingBook(TileModelView model, int material, int skyLight, int blockLight) {
+        int start = model.getTileModel().size();
+
+        // Covers, page blocks and the centre seam. A small real thickness is
+        // intentional: it preserves the silhouette under FrontSide culling
+        // while remaining visually equivalent to vanilla's near-zero lids.
+        int leftStart = model.getTileModel().size();
+        SpecialEntityRenderUtil.addBox(model.initialize(), material,
+                -0.39f, -0.018f, -0.31f, 0f, 0f, 0.31f, skyLight, blockLight);
+        model.initialize(leftStart).rotate(-9f, 0f, 0f, 1f);
+
+        int rightStart = model.getTileModel().size();
+        SpecialEntityRenderUtil.addBox(model.initialize(), material,
+                0f, -0.018f, -0.31f, 0.39f, 0f, 0.31f, skyLight, blockLight);
+        model.initialize(rightStart).rotate(9f, 0f, 0f, 1f);
+
+        int leftPagesStart = model.getTileModel().size();
+        SpecialEntityRenderUtil.addBox(model.initialize(), material,
+                -0.34f, 0f, -0.27f, -0.015f, 0.055f, 0.27f, skyLight, blockLight);
+        model.initialize(leftPagesStart).rotate(-9f, 0f, 0f, 1f);
+
+        int rightPagesStart = model.getTileModel().size();
+        SpecialEntityRenderUtil.addBox(model.initialize(), material,
+                0.015f, 0f, -0.27f, 0.34f, 0.055f, 0.27f, skyLight, blockLight);
+        model.initialize(rightPagesStart).rotate(9f, 0f, 0f, 1f);
+
+        SpecialEntityRenderUtil.addBox(model.initialize(), material,
+                -0.025f, -0.025f, -0.31f, 0.025f, 0.045f, 0.31f, skyLight, blockLight);
+
+        // Vanilla floats the book above the table. Its transient yaw and page
+        // animation are not serialized, so use a deterministic diagonal pose.
+        model.initialize(start).rotate(-22.5f, 0f, 1f, 0f).translate(0.5f, 1.12f, 0.5f);
     }
 
     private BufferedImage signTexture(SignBlockEntity.TextData data) {
