@@ -17,14 +17,14 @@ import de.bluecolored.bluemap.core.world.block.BlockNeighborhood;
 import de.bluecolored.bluemap.core.world.mca.entity.ItemStackData;
 
 /** Renders the static geometry of an ItemStack without applying a display context. */
-final class StaticItemRenderer {
+public final class StaticItemRenderer {
     private final ResourcePack resourcePack;
     private final ResourceModelRenderer resourceModelRenderer;
     private final ItemModelResolver itemModelResolver;
     private final GeneratedItemRenderer generatedItemRenderer;
     private final SpecialItemRenderer specialItemRenderer;
 
-    StaticItemRenderer(ResourcePack resourcePack, TextureGallery textureGallery, RenderSettings renderSettings) {
+    public StaticItemRenderer(ResourcePack resourcePack, TextureGallery textureGallery, RenderSettings renderSettings) {
         this.resourcePack = resourcePack;
         this.resourceModelRenderer = new ResourceModelRenderer(resourcePack, textureGallery, renderSettings);
         this.itemModelResolver = new ItemModelResolver(resourcePack);
@@ -32,11 +32,11 @@ final class StaticItemRenderer {
         this.specialItemRenderer = new SpecialItemRenderer(resourcePack, textureGallery, renderSettings);
     }
 
-    boolean render(Entity entity, BlockNeighborhood block, ItemStackData item, TileModelView target) {
+    public boolean render(Entity entity, BlockNeighborhood block, ItemStackData item, TileModelView target) {
         return render(entity, block, item, "fixed", target);
     }
 
-    boolean render(Entity entity, BlockNeighborhood block, ItemStackData item, String displayContext, TileModelView target) {
+    public boolean render(Entity entity, BlockNeighborhood block, ItemStackData item, String displayContext, TileModelView target) {
         int start = target.getTileModel().size();
         for (ItemModelResolver.ResolvedModel resolved : itemModelResolver.resolveDetailed(item, displayContext)) {
             Model model = resourcePack.getModels().get(resolved.path());

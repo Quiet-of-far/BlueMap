@@ -55,5 +55,13 @@ class EntityRenderingRegistryTest {
                 EntityType.REGISTRY.get(Key.minecraft("dolphin")).getEntityClass());
         assertNotNull(EntityRendererType.REGISTRY.get(Key.minecraft("vanilla_mob")));
         assertNotNull(EntityRendererType.REGISTRY.get(Key.bluemap("painting")));
+        assertEquals(de.bluecolored.bluemap.entities.entity.StaticVehicle.class,
+                EntityType.REGISTRY.get(Key.minecraft("tnt_minecart")).getEntityClass());
+        assertEquals(de.bluecolored.bluemap.entities.entity.StaticVehicle.class,
+                EntityType.REGISTRY.get(Key.minecraft("bamboo_chest_raft")).getEntityClass());
+        assertEquals(de.bluecolored.bluemap.entities.entity.DroppedItem.class,
+                EntityType.REGISTRY.get(Key.minecraft("item")).getEntityClass());
+        assertNotNull(EntityRendererType.REGISTRY.get(Key.minecraft("static_vehicle")));
+        assertNotNull(EntityRendererType.REGISTRY.get(Key.minecraft("dropped_item")));
     }
 }

@@ -12,6 +12,7 @@ import org.junit.jupiter.api.Test;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -25,7 +26,7 @@ class VanillaMobResourceAuditTest {
         Path models = root.resolve("models/entity/generated");
 
         try (var files = Files.list(states)) {
-            assertEquals(91, files.filter(path -> path.toString().endsWith(".json")).count());
+            assertEquals(135, files.filter(path -> path.toString().endsWith(".json")).count());
         }
 
         int stateDriven = 0;
@@ -49,7 +50,7 @@ class VanillaMobResourceAuditTest {
                 }
             }
         }
-        assertEquals(47, stateDriven);
+        assertEquals(48, stateDriven);
 
         Path layers = models.resolve("layers");
         for (String layer : new String[]{
@@ -60,6 +61,24 @@ class VanillaMobResourceAuditTest {
             assertTrue(Files.exists(model), "missing generated vanilla layer " + layer);
             JsonObject json = JsonParser.parseString(Files.readString(model)).getAsJsonObject();
             assertTrue(json.has("elements") && !json.getAsJsonArray("elements").isEmpty(), model.toString());
+        }
+
+        for (String vehicle : new String[]{
+                "minecart", "end_crystal", "boat/oak", "boat/bamboo",
+                "chest_boat/oak", "chest_boat/bamboo"
+        }) {
+            Path model = models.resolve("vehicles").resolve(vehicle + ".json");
+            assertTrue(Files.exists(model), "missing static vehicle model " + vehicle);
+            JsonObject json = JsonParser.parseString(Files.readString(model)).getAsJsonObject();
+            assertTrue(json.has("elements") && !json.getAsJsonArray("elements").isEmpty(), model.toString());
+            assertTrue(json.has("textures") && json.getAsJsonObject("textures").has("0"), model.toString());
+        }
+        JsonObject raft = JsonParser.parseString(Files.readString(
+                models.resolve("vehicles/boat/bamboo.json"))).getAsJsonObject();
+        Set<String> raftParts = Set.of("bottom", "left_paddle", "right_paddle");
+        for (var value : raft.getAsJsonArray("elements")) {
+            assertTrue(raftParts.contains(value.getAsJsonObject().get("name").getAsString()),
+                    "bamboo raft must not reuse the wooden boat hull");
         }
 
         try (var files = Files.list(models)) {

@@ -58,6 +58,24 @@ MODELS = {
     "zombie_villager": ("zombie_villager", "entity/zombie_villager/zombie_villager"),
 }
 
+# Non-living entity layers from EntityModelJson. Boat geometry is shared by
+# wood families but each output keeps the matching version/resource-pack
+# texture binding. Bamboo uses the dedicated atlas even on clients whose NBT
+# still calls the entity simply `boat`.
+STATIC_ENTITY_MODELS = {
+    "minecart.json": ("vehicles/minecart", "entity/minecart"),
+    "end_crystal.json": ("vehicles/end_crystal", "entity/end_crystal/end_crystal"),
+    "armor_stand.json": ("armor_stand", "entity/armorstand/wood"),
+}
+for _wood in ("oak", "spruce", "birch", "jungle", "acacia", "dark_oak", "mangrove", "cherry", "bamboo"):
+    _source = _wood if _wood not in {"cherry", "bamboo"} else "oak"
+    STATIC_ENTITY_MODELS[f"boat/{_source}.json#{_wood}"] = (
+        f"vehicles/boat/{_wood}", f"entity/boat/{_wood}"
+    )
+    STATIC_ENTITY_MODELS[f"chest_boat/{_source}.json#{_wood}"] = (
+        f"vehicles/chest_boat/{_wood}", f"entity/chest_boat/{_wood}"
+    )
+
 # Geometry snapshots emitted by minecraft-library/asset-renderer's build-time
 # ASM extractor (Apache-2.0). These entries need runtime-generated bones or
 # corrected modern layer poses that the older EntityModelJson dump does not
@@ -370,6 +388,62 @@ def asset_geometry_as_model(geometry):
     }
 
 
+def raft_model(chest=False):
+    """1.21.1 RaftModel/ChestRaftModel static layer in EMJ-compatible form."""
+    children = {
+        "bottom": {
+            "partPose": {"x": 0.0, "y": -2.1, "z": 1.0, "xRot": 1.5708},
+            "cubes": [
+                {"origin": [-14.0, -11.0, -4.0], "dimensions": [28.0, 20.0, 4.0],
+                 "texCoord": {"u": 0, "v": 0}},
+                {"origin": [-14.0, -9.0, -8.0], "dimensions": [28.0, 16.0, 4.0],
+                 "texCoord": {"u": 0, "v": 0}},
+            ], "children": {}
+        },
+        "left_paddle": {
+            "partPose": {"x": 3.0, "y": -4.0, "z": 9.0, "zRot": 0.19634955},
+            "cubes": [
+                {"origin": [-1.0, 0.0, -5.0], "dimensions": [2.0, 2.0, 18.0],
+                 "texCoord": {"u": 0, "v": 24}},
+                {"origin": [-1.001, -3.0, 8.0], "dimensions": [1.0, 6.0, 7.0],
+                 "texCoord": {"u": 0, "v": 24}},
+            ], "children": {}
+        },
+        "right_paddle": {
+            "partPose": {"x": 3.0, "y": -4.0, "z": -9.0,
+                         "yRot": math.pi, "zRot": 0.19634955},
+            "cubes": [
+                {"origin": [-1.0, 0.0, -5.0], "dimensions": [2.0, 2.0, 18.0],
+                 "texCoord": {"u": 40, "v": 24}},
+                {"origin": [0.001, -3.0, 8.0], "dimensions": [1.0, 6.0, 7.0],
+                 "texCoord": {"u": 40, "v": 24}},
+            ], "children": {}
+        },
+    }
+    if chest:
+        children.update({
+            "chest_bottom": {
+                "partPose": {"x": -2.0, "y": -10.1, "z": -6.0, "yRot": -math.pi / 2},
+                "cubes": [{"origin": [0, 0, 0], "dimensions": [12, 8, 12],
+                           "texCoord": {"u": 0, "v": 76}}], "children": {}
+            },
+            "chest_lid": {
+                "partPose": {"x": -2.0, "y": -14.1, "z": -6.0, "yRot": -math.pi / 2},
+                "cubes": [{"origin": [0, 0, 0], "dimensions": [12, 4, 12],
+                           "texCoord": {"u": 0, "v": 59}}], "children": {}
+            },
+            "chest_lock": {
+                "partPose": {"x": -1.0, "y": -11.1, "z": -1.0, "yRot": -math.pi / 2},
+                "cubes": [{"origin": [0, 0, 0], "dimensions": [2, 4, 1],
+                           "texCoord": {"u": 0, "v": 59}}], "children": {}
+            },
+        })
+    return {
+        "material": {"xTexSize": 128, "yTexSize": 128 if chest else 64},
+        "mesh": {"root": {"children": children}}
+    }
+
+
 def convert_asset_renderer(manifest, output_dir):
     table = json.loads(manifest.read_text())
     geometries = table.get("geometries", table)
@@ -441,6 +515,26 @@ def main():
             state = state_dir / f"{entity}.json"
             if not state.exists():
                 state.write_text(json.dumps({"parts": [{"model": f"minecraft:entity/generated/{entity}"}]}, indent=2) + "\n")
+        print(output)
+    for source_spec, (model_path, texture) in STATIC_ENTITY_MODELS.items():
+        source_name = source_spec.split("#", 1)[0]
+        source = source_dir / source_name
+        if not source.exists():
+            print(f"warning: missing source {source}", file=sys.stderr)
+            continue
+        output = output_dir / f"{model_path}.json"
+        output.parent.mkdir(parents=True, exist_ok=True)
+        output.write_text(json.dumps(convert(source, model_path, texture), indent=2) + "\n")
+        print(output)
+    for chest in (False, True):
+        model_path = "vehicles/chest_boat/bamboo" if chest else "vehicles/boat/bamboo"
+        converted = convert_data(
+            raft_model(chest), model_path, "entity/chest_boat/bamboo" if chest else "entity/boat/bamboo",
+            "Static vanilla 1.21.1 RaftModel geometry from Mojang mappings; converted for ReBlueMap."
+        )
+        output = output_dir / f"{model_path}.json"
+        output.parent.mkdir(parents=True, exist_ok=True)
+        output.write_text(json.dumps(converted, indent=2) + "\n")
         print(output)
 
 

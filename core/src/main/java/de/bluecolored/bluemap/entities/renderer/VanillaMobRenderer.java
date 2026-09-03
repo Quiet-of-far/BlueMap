@@ -17,6 +17,7 @@ import de.bluecolored.bluemap.core.util.Key;
 import de.bluecolored.bluemap.core.world.Entity;
 import de.bluecolored.bluemap.core.world.block.BlockNeighborhood;
 import de.bluecolored.bluemap.entities.entity.VanillaMob;
+import de.bluecolored.bluemap.entities.entity.ArmorStand;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -211,6 +212,11 @@ public class VanillaMobRenderer extends CustomResourceModelRenderer {
 
     private static boolean visiblePart(String id, VanillaMob mob, Element element) {
         String name = element.getName();
+        if (mob instanceof ArmorStand stand) {
+            if (stand.isInvisible() || stand.isMarker()) return false;
+            if (!stand.isShowArms() && (name.equals("right_arm") || name.equals("left_arm"))) return false;
+            if (stand.isNoBasePlate() && name.equals("base_plate")) return false;
+        }
         if (id.equals("goat")) return !("left_horn".equals(name) && !mob.isHasLeftHorn())
                 && !("right_horn".equals(name) && !mob.isHasRightHorn());
         if (switch (id) {
@@ -233,6 +239,7 @@ public class VanillaMobRenderer extends CustomResourceModelRenderer {
         }
         if (id.equals("wither")) return 2f;
         if (id.equals("elder_guardian")) return 2.35f;
+        if (mob instanceof ArmorStand stand && stand.isSmall()) return 0.5f;
         if (mob.isBabyState() && switch (id) {
             case "goat", "hoglin", "mooshroom", "panda", "piglin", "polar_bear", "rabbit",
                  "sniffer", "strider", "turtle", "wolf", "zoglin", "zombified_piglin",

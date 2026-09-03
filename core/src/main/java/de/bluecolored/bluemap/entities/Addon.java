@@ -126,6 +126,27 @@ public class Addon implements Runnable {
         EntityType.REGISTRY.register(new EntityType.Impl(Key.minecraft("item_frame"), ItemFrameEntity.class));
         EntityType.REGISTRY.register(new EntityType.Impl(Key.minecraft("glow_item_frame"), ItemFrameEntity.class));
         EntityType.REGISTRY.register(new EntityType.Impl(Key.minecraft("painting"), PaintingEntity.class));
+        EntityType.REGISTRY.register(new EntityType.Impl(Key.minecraft("armor_stand"), ArmorStand.class));
+        EntityType.REGISTRY.register(new EntityType.Impl(Key.minecraft("item"), DroppedItem.class));
+        String[] staticItems = {
+                "arrow", "spectral_arrow", "trident", "snowball", "egg", "ender_pearl",
+                "eye_of_ender", "fireball", "small_fireball", "dragon_fireball",
+                "wind_charge", "breeze_wind_charge", "potion", "experience_bottle"
+        };
+        for (String id : staticItems)
+            EntityType.REGISTRY.register(new EntityType.Impl(Key.minecraft(id), DroppedItem.class));
+        String[] staticVehicles = {
+                "minecart", "chest_minecart", "furnace_minecart", "tnt_minecart",
+                "hopper_minecart", "spawner_minecart", "command_block_minecart",
+                "end_crystal", "boat", "chest_boat",
+                "oak_boat", "oak_chest_boat", "spruce_boat", "spruce_chest_boat",
+                "birch_boat", "birch_chest_boat", "jungle_boat", "jungle_chest_boat",
+                "acacia_boat", "acacia_chest_boat", "dark_oak_boat", "dark_oak_chest_boat",
+                "mangrove_boat", "mangrove_chest_boat", "cherry_boat", "cherry_chest_boat",
+                "bamboo_raft", "bamboo_chest_raft"
+        };
+        for (String id : staticVehicles)
+            EntityType.REGISTRY.register(new EntityType.Impl(Key.minecraft(id), StaticVehicle.class));
 
 
         EntityRendererType.REGISTRY.register(new EntityRendererType.Impl(Key.minecraft("llama"), LlamaRenderer::new));
@@ -171,6 +192,8 @@ public class Addon implements Runnable {
         EntityRendererType.REGISTRY.register(new EntityRendererType.Impl(Key.bluemap("text_display"), TextDisplayRenderer::new));
         EntityRendererType.REGISTRY.register(new EntityRendererType.Impl(Key.bluemap("item_frame"), ItemFrameRenderer::new));
         EntityRendererType.REGISTRY.register(new EntityRendererType.Impl(Key.bluemap("painting"), PaintingRenderer::new));
+        EntityRendererType.REGISTRY.register(new EntityRendererType.Impl(Key.minecraft("static_vehicle"), StaticVehicleRenderer::new));
+        EntityRendererType.REGISTRY.register(new EntityRendererType.Impl(Key.minecraft("dropped_item"), DroppedItemRenderer::new));
     }
 
 }

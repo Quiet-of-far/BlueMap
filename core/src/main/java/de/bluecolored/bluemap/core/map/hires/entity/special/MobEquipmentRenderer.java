@@ -27,7 +27,7 @@ public final class MobEquipmentRenderer {
     private static final Set<String> HUMANOIDS = Set.of(
             "zombie", "husk", "drowned", "skeleton", "stray", "bogged", "parched",
             "wither_skeleton", "zombie_villager", "zombified_piglin", "piglin",
-            "piglin_brute", "pillager", "vindicator", "evoker", "illusioner", "witch"
+            "piglin_brute", "pillager", "vindicator", "evoker", "illusioner", "witch", "armor_stand"
     );
 
     private final StaticItemRenderer itemRenderer;
