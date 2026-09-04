@@ -35,6 +35,10 @@ junit-jupiter-api = { module = "org.junit.jupiter:junit-jupiter-api" }
 junit-jupiter = { module = "org.junit.jupiter:junit-jupiter" }
 lombok = { module = "org.projectlombok:lombok", version = "1.18.42" }
 lz4 = { module = "at.yawk.lz4:lz4-java", version = "1.8.1" }
+asm = { module = "org.ow2.asm:asm", version = "9.7.1" }
+asm-tree = { module = "org.ow2.asm:asm-tree", version = "9.7.1" }
+tiny-remapper = { module = "net.fabricmc:tiny-remapper", version = "0.10.4" }
+vineflower = { module = "org.vineflower:vineflower", version = "1.10.1" }
 
 [plugins]
 curseforge-publish = { id = "io.github.themrmilchmann.curseforge-publish", version = "0.11.0" }

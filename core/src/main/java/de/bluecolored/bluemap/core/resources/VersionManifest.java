@@ -26,6 +26,7 @@ package de.bluecolored.bluemap.core.resources;
 
 import com.google.gson.Gson;
 import com.google.gson.GsonBuilder;
+import com.google.gson.annotations.SerializedName;
 import de.bluecolored.bluemap.core.resources.adapter.LocalDateTimeAdapter;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -46,7 +47,7 @@ import java.util.Map;
 public class VersionManifest {
 
     public static final String DOMAIN = "https://piston-meta.mojang.com/";
-    public static final String MANIFEST_URL = DOMAIN + "mc/game/version_manifest.json";
+    public static final String MANIFEST_URL = DOMAIN + "mc/game/version_manifest_v2.json";
 
     private static final int CONNECTION_TIMEOUT = 10000;
 
@@ -170,6 +171,8 @@ public class VersionManifest {
     @Getter
     public static class Downloads {
         private Download client;
+        @SerializedName("client_mappings")
+        private Download clientMappings;
         private Download server;
     }
 

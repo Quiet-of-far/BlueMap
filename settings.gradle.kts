@@ -21,6 +21,7 @@ includeBuild("api")
 
 include(":core")
 include(":common")
+include(":tools:vanilla-render-extractor")
 
 implementation("cli")
 implementation("fabric")
