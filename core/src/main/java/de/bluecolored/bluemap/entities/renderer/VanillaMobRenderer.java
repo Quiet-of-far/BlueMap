@@ -37,12 +37,10 @@ public class VanillaMobRenderer extends CustomResourceModelRenderer {
             0xf9fffe, 0xf9801d, 0xc74ebd, 0x3ab3da, 0xfed83d, 0x80c71f, 0xf38baa, 0x474f52,
             0x9d9d97, 0x169c9c, 0x8932b8, 0x3c44aa, 0x835432, 0x5e7c16, 0xb02e26, 0x1d1d21
     };
-    private final String minecraftVersion;
     private final Map<Integer, Key> wolfCollars = new ConcurrentHashMap<>();
 
     public VanillaMobRenderer(ResourcePack resourcePack, TextureGallery textureGallery, RenderSettings renderSettings) {
         super(resourcePack, textureGallery, renderSettings);
-        this.minecraftVersion = resourcePack.getMinecraftVersionId();
     }
 
     @Override
@@ -180,9 +178,8 @@ public class VanillaMobRenderer extends CustomResourceModelRenderer {
     }
 
     private List<Key> wolfTextures(VanillaMob mob) {
-        VanillaEntityVersion.Family family = VanillaEntityVersion.family(minecraftVersion);
         String variant = mob.variantName();
-        if (family == VanillaEntityVersion.Family.LEGACY || variant.isEmpty() || variant.equals("pale")) variant = "wolf";
+        if (variant.isEmpty()) variant = "wolf";
         else if (!variant.startsWith("wolf_")) variant = "wolf_" + variant;
         String suffix = mob.isAngryState() ? "_angry" : mob.isTamed() ? "_tame" : "";
         ArrayList<Key> keys = new ArrayList<>();

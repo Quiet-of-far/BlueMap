@@ -279,6 +279,12 @@ public class CustomResourceModelRenderer implements EntityRenderer {
     private void createElementFace(Element element, Direction faceDir, VectorM3f c0, VectorM3f c1, VectorM3f c2, VectorM3f c3) {
         Face face = element.getFaces().get(faceDir);
         if (face == null) return;
+        float e1x = c1.x - c0.x, e1y = c1.y - c0.y, e1z = c1.z - c0.z;
+        float e2x = c2.x - c0.x, e2y = c2.y - c0.y, e2z = c2.z - c0.z;
+        float nx = e1y * e2z - e1z * e2y;
+        float ny = e1z * e2x - e1x * e2z;
+        float nz = e1x * e2y - e1y * e2x;
+        if (nx * nx + ny * ny + nz * nz < 1e-12f) return;
 
         // ####### texture
         // resolve the model's own binding first; if it is unbound or unavailable in the loaded

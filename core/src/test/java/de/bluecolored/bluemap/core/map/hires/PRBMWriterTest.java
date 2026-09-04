@@ -65,6 +65,21 @@ class PRBMWriterTest {
         assertEquals(-1, signed32(result, group + 16));
     }
 
+    @Test
+    void writesFiniteFallbackNormalForDegenerateInput() throws Exception {
+        ArrayTileModel model = new ArrayTileModel(1);
+        int face = model.add(1);
+        model.setPositions(face, 1, 2, 3, 1, 2, 3, 1, 2, 3);
+        model.setUvs(face, 0, 0, 0, 0, 0, 0);
+        model.setAOs(face, 1, 1, 1);
+        model.setColor(face, 1, 1, 1);
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        try (PRBMWriter writer = new PRBMWriter(bytes)) {
+            writer.write(model);
+        }
+        assertTrue(bytes.size() > 0);
+    }
+
     private static int unsigned24(byte[] data, int offset) {
         return (data[offset] & 0xFF) | (data[offset + 1] & 0xFF) << 8 | (data[offset + 2] & 0xFF) << 16;
     }

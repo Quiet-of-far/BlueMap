@@ -467,6 +467,10 @@ public class PRBMWriter implements Closeable {
         p1z = p2x * p3y - p2y * p3x;
 
         float length = (float) Math.sqrt(p1x * p1x + p1y * p1y + p1z * p1z);
+        if (length < 1e-12f || !Float.isFinite(length)) {
+            target.set(0f, 1f, 0f);
+            return;
+        }
         p1x /= length;
         p1y /= length;
         p1z /= length;
