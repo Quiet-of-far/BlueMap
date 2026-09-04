@@ -212,24 +212,78 @@ def walk_parts(part, name="root", parent="", parent_matrix=None, cubes=None):
 
 
 def face_uv(u, v, dx, dy, dz, side, tw, th, mirror=False):
-    """Exact ModelPart.Cube UVs in BlueMap c0/c1/c2/c3 corner order."""
-    # BlueMap reflects ModelPart's downward-positive Y. Consequently the
-    # geometric UP face receives ModelPart DOWN's UV slot and vice versa.
-    if side == "north": p = (u + dz, v + dz, u + dz + dx, v + dz + dy)
-    elif side == "east": p = (u, v + dz, u + dz, v + dz + dy)
-    elif side == "south": p = (u + dz + dx + dz, v + dz, u + dz + dx + dz + dx, v + dz + dy)
-    elif side == "west": p = (u + dz + dx, v + dz, u + dz + dx + dz, v + dz + dy)
-    elif side == "down": p = (u + dz, v, u + dz + dx, v + dz)
-    else: p = (u + dz + dx, v, u + dz + dx + dx, v + dz)
+    """Exact ModelPart.Cube UVs in BlueMap's reflected polygon corner order.
+
+    Vanilla's strip is WEST, NORTH, EAST, SOUTH on the second row.  BlueMap's
+    permanent ModelPart Y reflection swaps the geometric UP/DOWN strips and
+    reverses their corner phase, while the four side polygons retain the
+    TR,TL,BL,BR phase.  A mirrored cube swaps its E/W strips and reverses U.
+    """
+    strips = {
+        "north": (u + dz, v + dz, u + dz + dx, v + dz + dy),
+        "east": (u + dz + dx, v + dz, u + dz + dx + dz, v + dz + dy),
+        "south": (u + dz + dx + dz, v + dz, u + dz + dx + dz + dx, v + dz + dy),
+        "west": (u, v + dz, u + dz, v + dz + dy),
+        # Reflected geometry: BlueMap DOWN samples vanilla UP and vice versa.
+        "down": (u + dz + dx, v, u + dz + dx + dx, v + dz),
+        "up": (u + dz, v, u + dz + dx, v + dz),
+    }
+    strip_side = side
+    if mirror and side == "east": strip_side = "west"
+    elif mirror and side == "west": strip_side = "east"
+    p = strips[strip_side]
 
     u1, v1, u2, v2 = (p[0] * 16.0 / tw, p[1] * 16.0 / th,
                        p[2] * 16.0 / tw, p[3] * 16.0 / th)
-    # ModelPart's quad order is reversed by the Y reflection. At the same
-    # physical corners its order is q3,q2,q1,q0. A mirrored cube reverses U.
-    corners = [u2, v2, u1, v2, u1, v1, u2, v1]
-    if mirror:
-        corners = [u1, v2, u2, v2, u2, v1, u1, v1]
-    return [u2 if not mirror else u1, v1, u1 if not mirror else u2, v2], corners
+    tl = (u2 if mirror else u1, v1)
+    bl = (u2 if mirror else u1, v2)
+    br = (u1 if mirror else u2, v2)
+    tr = (u1 if mirror else u2, v1)
+    slots = {
+        "down": (bl, br, tr, tl),
+        "up": (tl, tr, br, bl),
+    }.get(side, (br, bl, tl, tr))
+    corners = [coordinate for corner in slots for coordinate in corner]
+    return [u1, v1, u2, v2], corners
+
+
+def repair_generated_model(path):
+    """Migrate models emitted by the old swapped-strip implementation in place."""
+    data = json.loads(path.read_text())
+    if data.get("entity_uv_layout") == 2:
+        return False
+    changed = False
+    for element in data.get("elements", []):
+        faces = element.get("faces", {})
+        old = {}
+        for side, face in faces.items():
+            rect = face.get("uv")
+            if rect and len(rect) == 4:
+                old[side] = (min(rect[0], rect[2]), min(rect[1], rect[3]),
+                             max(rect[0], rect[2]), max(rect[1], rect[3]))
+        mirror = bool(element.get("mirror", False))
+        for side, face in faces.items():
+            source = side
+            if side == "up": source = "down"
+            elif side == "down": source = "up"
+            elif not mirror and side == "east": source = "west"
+            elif not mirror and side == "west": source = "east"
+            rect = old.get(source)
+            if rect is None: continue
+            u1, v1, u2, v2 = rect
+            tl = (u2 if mirror else u1, v1)
+            bl = (u2 if mirror else u1, v2)
+            br = (u1 if mirror else u2, v2)
+            tr = (u1 if mirror else u2, v1)
+            slots = {"down": (bl, br, tr, tl), "up": (tl, tr, br, bl)}.get(
+                side, (br, bl, tl, tr))
+            face["uv"] = [u1, v1, u2, v2]
+            face["uv_vertices"] = [coordinate for corner in slots for coordinate in corner]
+            changed = True
+    if changed:
+        data["entity_uv_layout"] = 2
+        path.write_text(json.dumps(data, indent=2) + "\n")
+    return changed
 
 
 def convert(source, entity, texture):
@@ -492,13 +546,19 @@ def convert_asset_renderer(manifest, output_dir):
 
 
 def main():
+    if len(sys.argv) == 3 and sys.argv[1] == "--repair-generated":
+        root = Path(sys.argv[2])
+        for path in sorted(root.rglob("*.json")):
+            if repair_generated_model(path): print(path)
+        return
     if len(sys.argv) == 4 and sys.argv[1] == "--asset-renderer":
         convert_asset_renderer(Path(sys.argv[2]), Path(sys.argv[3]))
         return
     if len(sys.argv) not in (3, 4):
         raise SystemExit(
             "usage: convert_entity_model_json.py <source-dir> <output-dir> [entitystate-dir]\n"
-            "   or: convert_entity_model_json.py --asset-renderer <entity_geometry.json> <output-dir>"
+            "   or: convert_entity_model_json.py --asset-renderer <entity_geometry.json> <output-dir>\n"
+            "   or: convert_entity_model_json.py --repair-generated <generated-model-dir>"
         )
     source_dir, output_dir = map(Path, sys.argv[1:3])
     state_dir = Path(sys.argv[3]) if len(sys.argv) == 4 else None

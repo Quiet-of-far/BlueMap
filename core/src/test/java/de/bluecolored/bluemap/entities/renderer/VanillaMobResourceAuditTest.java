@@ -17,6 +17,7 @@ import java.util.Set;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 
 class VanillaMobResourceAuditTest {
     @Test
@@ -88,6 +89,30 @@ class VanillaMobResourceAuditTest {
                 assertTrue(json.has("elements") && !json.getAsJsonArray("elements").isEmpty(), model.toString());
             }
         }
+    }
+
+    @Test
+    void generatedModelsUseVanillaPolygonUvLayout() throws IOException {
+        Path models = extensionRoot().resolve("models/entity/generated");
+        try (var files = Files.walk(models)) {
+            for (Path path : files.filter(file -> file.toString().endsWith(".json")).toList()) {
+                JsonObject json = JsonParser.parseString(Files.readString(path)).getAsJsonObject();
+                assertEquals(2, json.get("entity_uv_layout").getAsInt(), path.toString());
+            }
+        }
+
+        JsonObject villager = JsonParser.parseString(Files.readString(models.resolve("villager.json"))).getAsJsonObject();
+        JsonObject head = villager.getAsJsonArray("elements").get(0).getAsJsonObject();
+        assertArrayEquals(new float[]{6f, 4.5f, 4f, 4.5f, 4f, 2f, 6f, 2f},
+                floats(head.getAsJsonObject("faces").getAsJsonObject("east").getAsJsonArray("uv_vertices")));
+        assertArrayEquals(new float[]{2f, 0f, 4f, 0f, 4f, 2f, 2f, 2f},
+                floats(head.getAsJsonObject("faces").getAsJsonObject("up").getAsJsonArray("uv_vertices")));
+    }
+
+    private static float[] floats(com.google.gson.JsonArray values) {
+        float[] result = new float[values.size()];
+        for (int i = 0; i < result.length; i++) result[i] = values.get(i).getAsFloat();
+        return result;
     }
 
     private static Path extensionRoot() {
