@@ -19,6 +19,10 @@ import de.bluecolored.bluemap.entities.entity.AgeEntity;
 import de.bluecolored.bluemap.entities.entity.SnowGolem;
 import de.bluecolored.bluemap.entities.entity.VanillaMob;
 import de.bluecolored.bluemap.entities.entity.Zombie;
+import de.bluecolored.bluemap.entities.model.EntitySkeleton;
+import de.bluecolored.bluemap.core.resources.ResourcePath;
+import de.bluecolored.bluemap.core.resources.pack.resourcepack.model.Model;
+import de.bluecolored.bluemap.core.util.math.MatrixM4f;
 
 import java.util.Set;
 
@@ -31,10 +35,12 @@ public final class MobEquipmentRenderer {
     );
 
     private final StaticItemRenderer itemRenderer;
+    private final ResourcePack resourcePack;
 
     public MobEquipmentRenderer(ResourcePack resourcePack, TextureGallery textureGallery,
                                 RenderSettings renderSettings) {
         this.itemRenderer = new StaticItemRenderer(resourcePack, textureGallery, renderSettings);
+        this.resourcePack = resourcePack;
     }
 
     public void render(Entity entity, BlockNeighborhood block, TileModelView model) {
@@ -67,14 +73,30 @@ public final class MobEquipmentRenderer {
         String context = right ? "third_person_right_hand" : "third_person_left_hand";
         if (!itemRenderer.render(entity, block, item, context, model.initialize())) return;
 
-        float scale = isBaby(entity) ? 0.32f : 0.48f;
-        float x = (right ? -0.36f : 0.36f) * (isBaby(entity) ? 0.55f : 1f);
-        float y = isBaby(entity) ? 0.58f : 1.03f;
+        EntitySkeleton.Bone hand = handBone(entity, right);
+        if (hand == null) {
+            model.reset();
+            return;
+        }
+
+        // Vanilla ItemInHandLayer: ModelPart.translateAndRotate, X -90, Y 180,
+        // then the handed offset. The generated bone already contains the model's
+        // parent transforms and the ModelPart-to-BlueMap Y reflection.
+        MatrixM4f attachment = hand.blockTransform()
+                .rotate(-90f, 1f, 0f, 0f)
+                .rotate(180f, 0f, 1f, 0f)
+                .translate(right ? 1f / 16f : -1f / 16f, -0.125f, -0.625f);
         model.initialize(start)
                 .translate(-0.5f, -0.5f, -0.5f)
-                .scale(scale, scale, scale)
-                .rotate(right ? -12f : 12f, 0f, 0f, 1f)
-                .translate(x, y, -0.16f);
+                .transform(attachment);
+    }
+
+    private EntitySkeleton.Bone handBone(Entity entity, boolean right) {
+        String id = entity.getId().getValue();
+        Model source = new ResourcePath<Model>(Key.MINECRAFT_NAMESPACE, "entity/generated/" + id)
+                .getResource(resourcePack.getModels()::get);
+        if (source == null) return null;
+        return EntitySkeleton.fromModel(source).bone(right ? "right_arm" : "left_arm");
     }
 
     private void renderHeadBlock(Entity entity, BlockNeighborhood block, TileModelView model, Key itemId) {
