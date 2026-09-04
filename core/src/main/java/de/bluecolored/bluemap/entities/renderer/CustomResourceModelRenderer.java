@@ -29,6 +29,7 @@ import com.flowpowered.math.vector.Vector4f;
 import de.bluecolored.bluemap.core.logger.Logger;
 import de.bluecolored.bluemap.core.map.TextureGallery;
 import de.bluecolored.bluemap.core.map.hires.RenderSettings;
+import de.bluecolored.bluemap.core.map.hires.RenderMaterial;
 import de.bluecolored.bluemap.core.map.hires.TileModel;
 import de.bluecolored.bluemap.core.map.hires.TileModelView;
 import de.bluecolored.bluemap.core.map.hires.entity.EntityRenderer;
@@ -78,6 +79,7 @@ public class CustomResourceModelRenderer implements EntityRenderer {
     private TintColorProvider tintProvider;
     private Entity entity;
     private @Nullable Map<String, List<Key>> textureOverrides;
+    private int renderMaterialFlags;
 
     @SuppressWarnings("unused")
     public CustomResourceModelRenderer(ResourcePack resourcePack, TextureGallery textureGallery, RenderSettings renderSettings) {
@@ -111,7 +113,12 @@ public class CustomResourceModelRenderer implements EntityRenderer {
     }
 
     void render(Entity entity, BlockNeighborhood block, Model model, TintColorProvider tintProvider, TileModelView tileModel) {
-        render(entity, block, model, tintProvider, null, tileModel);
+        render(entity, block, model, tintProvider, null, 0, tileModel);
+    }
+
+    void render(Entity entity, BlockNeighborhood block, Model model, TintColorProvider tintProvider,
+                int materialFlags, TileModelView tileModel) {
+        render(entity, block, model, tintProvider, null, materialFlags, tileModel);
     }
 
     /**
@@ -123,6 +130,11 @@ public class CustomResourceModelRenderer implements EntityRenderer {
      */
     void render(Entity entity, BlockNeighborhood block, Model model, TintColorProvider tintProvider,
                 @Nullable Map<String, List<Key>> textureOverrides, TileModelView tileModel) {
+        render(entity, block, model, tintProvider, textureOverrides, 0, tileModel);
+    }
+
+    void render(Entity entity, BlockNeighborhood block, Model model, TintColorProvider tintProvider,
+                @Nullable Map<String, List<Key>> textureOverrides, int materialFlags, TileModelView tileModel) {
         if (model == null) {
             warnMissingModel(entity, "unknown");
             return;
@@ -133,6 +145,7 @@ public class CustomResourceModelRenderer implements EntityRenderer {
         this.tintProvider = tintProvider;
         this.textureOverrides = textureOverrides;
         this.entity = entity;
+        this.renderMaterialFlags = materialFlags;
 
         // light calculation
         LightData blockLightData = block.getLightData();
@@ -302,8 +315,9 @@ public class CustomResourceModelRenderer implements EntityRenderer {
                 c3.x, c3.y, c3.z
         );
 
-        tileModel.setMaterialIndex(face1, textureId);
-        tileModel.setMaterialIndex(face2, textureId);
+        int material = RenderMaterial.pack(textureId, renderMaterialFlags);
+        tileModel.setMaterialIndex(face1, material);
+        tileModel.setMaterialIndex(face2, material);
 
         // ####### UV
         float[] uvVertices = face.getUvVertices();

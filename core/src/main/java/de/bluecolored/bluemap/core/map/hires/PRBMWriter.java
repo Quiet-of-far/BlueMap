@@ -39,7 +39,7 @@ import java.util.Map;
 @SuppressWarnings("unused")
 public class PRBMWriter implements Closeable {
 
-    private static final int FORMAT_VERSION = 1;
+    public static final int FORMAT_VERSION = 2;
     private static final int HEADER_BITS = 0b0_0_0_00111; // indexed _ indices-type _ endianness (little) _ attribute-nr (7)
 
     private static final int ATTRIBUTE_TYPE_FLOAT = 0;
@@ -379,7 +379,8 @@ public class PRBMWriter implements Closeable {
                     lastMaterial = materialIndex[0],
                     material = lastMaterial, groupStart = 0;
 
-            write4byteValue(material);
+            write4byteValue(RenderMaterial.textureIndex(material));
+            write4byteValue(RenderMaterial.flags(material));
             write4byteValue(0);
 
             for (int i = 1; i < miSize; i++) {
@@ -390,7 +391,8 @@ public class PRBMWriter implements Closeable {
 
                     groupStart = i;
 
-                    write4byteValue(material);
+                    write4byteValue(RenderMaterial.textureIndex(material));
+                    write4byteValue(RenderMaterial.flags(material));
                     write4byteValue(groupStart * 3);
                 }
 

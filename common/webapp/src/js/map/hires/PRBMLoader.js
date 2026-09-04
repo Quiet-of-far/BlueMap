@@ -139,7 +139,7 @@ function decodePrwm( buffer, offset ) {
 
     if ( version === 0 ) {
         throw new Error( 'PRWM decoder: Invalid format version: 0' );
-    } else if ( version !== 1 ) {
+    } else if ( version !== 1 && version !== 2 ) {
         throw new Error( 'PRWM decoder: Unsupported format version: ' + version );
     }
 
@@ -230,12 +230,23 @@ function decodePrwm( buffer, offset ) {
             pos += 4;
             break;
         }
-        groups.push({
-            materialIndex:  next,
-            start:          read4ByteInt(array, pos + 4),
-            count:          read4ByteInt(array, pos + 8)
-        });
-        pos += 12;
+        if (version === 1) {
+            groups.push({
+                materialIndex: next,
+                materialFlags: 0,
+                start: read4ByteInt(array, pos + 4),
+                count: read4ByteInt(array, pos + 8)
+            });
+            pos += 12;
+        } else {
+            groups.push({
+                materialIndex: next,
+                materialFlags: read4ByteInt(array, pos + 4),
+                start: read4ByteInt(array, pos + 8),
+                count: read4ByteInt(array, pos + 12)
+            });
+            pos += 16;
+        }
     }
 
     return {
@@ -298,6 +309,8 @@ export class PRBMLoader {
         }
 
         bufferGeometry.groups = data.groups;
+        bufferGeometry.userData.prbmVersion = data.version;
+        bufferGeometry.userData.prbmMaterialGroups = data.groups.map(group => ({...group}));
 
         return bufferGeometry;
     }

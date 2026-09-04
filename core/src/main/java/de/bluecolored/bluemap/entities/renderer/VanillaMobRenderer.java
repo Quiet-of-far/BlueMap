@@ -5,6 +5,7 @@ package de.bluecolored.bluemap.entities.renderer;
 
 import de.bluecolored.bluemap.core.map.TextureGallery;
 import de.bluecolored.bluemap.core.map.hires.RenderSettings;
+import de.bluecolored.bluemap.core.map.hires.RenderMaterial;
 import de.bluecolored.bluemap.core.map.hires.TileModelView;
 import de.bluecolored.bluemap.core.resources.ResourcePath;
 import de.bluecolored.bluemap.core.resources.pack.resourcepack.ResourcePack;
@@ -58,7 +59,7 @@ public class VanillaMobRenderer extends CustomResourceModelRenderer {
         model = filterParts(model, element -> visiblePart(id, mob, element));
         Key baseTexture = selectTexture(id, mob);
         if (baseTexture != null) model = bindTexture(model, baseTexture);
-        super.render(entity, block, model, TintColorProvider.NO_TINT, tileModel);
+        super.render(entity, block, model, TintColorProvider.NO_TINT, RenderMaterial.NO_CULL, tileModel);
 
         // Persisted overlay states. Optional missing resources are skipped by
         // the common renderer instead of producing the missing-texture pattern.
@@ -107,7 +108,9 @@ public class VanillaMobRenderer extends CustomResourceModelRenderer {
     private void renderOverlay(Entity entity, BlockNeighborhood block, Model geometry, Key texture,
                                TileModelView tileModel) {
         if (getTextureGallery().contains(texture)) {
-            super.render(entity, block, bindTexture(geometry, texture), TintColorProvider.NO_TINT, tileModel);
+            super.render(entity, block, bindTexture(geometry, texture), TintColorProvider.NO_TINT,
+                    RenderMaterial.NO_CULL | RenderMaterial.ADDITIVE | RenderMaterial.FULLBRIGHT |
+                            RenderMaterial.NO_DEPTH_WRITE, tileModel);
         }
     }
 
@@ -116,8 +119,14 @@ public class VanillaMobRenderer extends CustomResourceModelRenderer {
         if (!getTextureGallery().contains(texture)) return;
         Model geometry = new ResourcePath<Model>(Key.MINECRAFT_NAMESPACE, "entity/generated/layers/" + layer)
                 .getResource(getModelProvider());
-        if (geometry != null)
-            super.render(entity, block, bindTexture(geometry, texture), TintColorProvider.NO_TINT, tileModel);
+        if (geometry != null) {
+            int flags = RenderMaterial.NO_CULL;
+            if (layer.contains("outer") || layer.contains("wind"))
+                flags |= RenderMaterial.TRANSLUCENT | RenderMaterial.NO_DEPTH_WRITE;
+            if (layer.contains("armor") || layer.contains("spots"))
+                flags |= RenderMaterial.ADDITIVE | RenderMaterial.FULLBRIGHT | RenderMaterial.NO_DEPTH_WRITE;
+            super.render(entity, block, bindTexture(geometry, texture), TintColorProvider.NO_TINT, flags, tileModel);
+        }
     }
 
     private Key wolfCollar(int color) {

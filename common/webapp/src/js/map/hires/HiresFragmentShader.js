@@ -68,7 +68,11 @@ void main() {
 	color.rgb *= vAo;
 	
 	//apply light
+	#ifdef PRBM_FULLBRIGHT
+	float light = 15.0;
+	#else
 	float light = mix(vBlocklight, max(vSunlight, vBlocklight), sunlightStrength);
+	#endif
 	color.rgb *= mix(ambientLight, 1.0, light / 15.0);
 	
 	if (chunkBorders) {
