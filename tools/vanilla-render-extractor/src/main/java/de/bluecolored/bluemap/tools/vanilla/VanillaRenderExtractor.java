@@ -60,14 +60,14 @@ public final class VanillaRenderExtractor {
         Arguments parsed = Arguments.parse(args);
         Path cache = Path.of(System.getProperty("user.home"), ".gradle", "caches", "rebluemap", "vanilla-render");
         VanillaRenderExtractor extractor = new VanillaRenderExtractor(cache, parsed.output(), parsed.offline());
-        for (String version : parsed.versions()) extractor.generate(version);
+        JsonObject manifest = readJson(extractor.fetchUnverified(MANIFEST, cache.resolve("version_manifest_v2.json")));
+        for (String version : resolveVersions(manifest, parsed.versions())) extractor.generate(manifest, version);
     }
 
-    private void generate(String versionId) throws Exception {
+    private void generate(JsonObject manifest, String versionId) throws Exception {
         Files.createDirectories(cache);
         Files.createDirectories(output.resolve(versionId));
 
-        JsonObject manifest = readJson(fetchUnverified(MANIFEST, cache.resolve("version_manifest_v2.json")));
         JsonObject version = findVersion(manifest, versionId);
         String versionSha = requiredString(version, "sha1");
         Path versionJson = fetch(new Artifact(URI.create(requiredString(version, "url")), versionSha, 0),
@@ -158,6 +158,36 @@ public final class VanillaRenderExtractor {
             if (id.equals(requiredString(version, "id"))) return version;
         }
         throw new IOException("Minecraft version is not present in official manifest: " + id);
+    }
+
+    static List<String> resolveVersions(JsonObject manifest, List<String> selectors) throws IOException {
+        List<String> available = new ArrayList<>();
+        for (JsonElement element : manifest.getAsJsonArray("versions")) {
+            JsonObject version = element.getAsJsonObject();
+            if ("release".equals(requiredString(version, "type")))
+                available.add(requiredString(version, "id"));
+        }
+        List<String> result = new ArrayList<>();
+        for (String selector : selectors) {
+            int separator = selector.indexOf("..");
+            if (separator < 0) {
+                if (!available.contains(selector)) throw new IOException("Not a formal Minecraft release: " + selector);
+                if (!result.contains(selector)) result.add(selector);
+                continue;
+            }
+            String oldest = selector.substring(0, separator);
+            String newest = selector.substring(separator + 2);
+            int oldestIndex = available.indexOf(oldest);
+            int newestIndex = available.indexOf(newest);
+            if (oldestIndex < 0 || newestIndex < 0)
+                throw new IOException("Release range endpoint is missing: " + selector);
+            int from = Math.min(oldestIndex, newestIndex);
+            int to = Math.max(oldestIndex, newestIndex);
+            List<String> range = new ArrayList<>(available.subList(from, to + 1));
+            java.util.Collections.reverse(range); // deterministic oldest-to-newest output
+            for (String id : range) if (!result.contains(id)) result.add(id);
+        }
+        return result;
     }
 
     private static Artifact artifact(JsonObject parent, String member) throws IOException {

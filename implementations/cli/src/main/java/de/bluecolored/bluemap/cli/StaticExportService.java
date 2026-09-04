@@ -38,6 +38,8 @@ import de.bluecolored.bluemap.core.resources.pack.datapack.DataPack;
 import de.bluecolored.bluemap.core.storage.compression.Compression;
 import de.bluecolored.bluemap.core.util.Key;
 import de.bluecolored.bluemap.core.util.stream.CountingOutputStream;
+import de.bluecolored.bluemap.core.map.hires.PRBMWriter;
+import de.bluecolored.bluemap.entities.model.VanillaRenderCatalogMetadata;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -128,7 +130,8 @@ public final class StaticExportService {
             Map<String, BmMap> maps = blueMap.getOrLoadMaps(id -> true);
             renderAll(blueMap, maps);
             finalizeStaticFiles(staging, maps.keySet(), request.target());
-            writeReport(staging, request.target(), maps.keySet(), renderThreads, request.caveCulling());
+            writeReport(staging, request.target(), maps.keySet(), renderThreads, request.caveCulling(),
+                    request.minecraftVersion());
             publish(staging, output, request.force());
             published = true;
         } finally {
@@ -209,6 +212,11 @@ public final class StaticExportService {
 
     static void writeReport(Path root, Target target, Set<String> maps, int threads,
                             boolean caveCulling) throws IOException {
+        writeReport(root, target, maps, threads, caveCulling, "unknown");
+    }
+
+    static void writeReport(Path root, Target target, Set<String> maps, int threads,
+                            boolean caveCulling, String minecraftVersion) throws IOException {
         long files;
         long bytes;
         long largest;
@@ -269,6 +277,13 @@ public final class StaticExportService {
         report.put("target", target.name().toLowerCase(Locale.ROOT));
         report.put("maps", maps);
         report.put("caveCulling", caveCulling);
+        report.put("prbmVersion", PRBMWriter.FORMAT_VERSION);
+        report.put("minecraftSourceVersion", minecraftVersion);
+        report.put("vanillaRenderCatalog", Map.of(
+                "baselineVersion", VanillaRenderCatalogMetadata.BASELINE_VERSION,
+                "sourceClientSha1", VanillaRenderCatalogMetadata.SOURCE_CLIENT_SHA1,
+                "sha256", VanillaRenderCatalogMetadata.CATALOG_SHA256
+        ));
         report.put("files", files);
         report.put("bytes", bytes);
         report.put("dataSize", Map.of(

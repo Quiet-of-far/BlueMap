@@ -3,6 +3,7 @@
  */
 package de.bluecolored.bluemap.tools.vanilla;
 
+import com.google.gson.JsonObject;
 import org.junit.jupiter.api.Test;
 
 import java.nio.charset.StandardCharsets;
@@ -12,6 +13,7 @@ import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertIterableEquals;
 
 class VanillaRenderExtractorTest {
     @Test
@@ -33,5 +35,20 @@ class VanillaRenderExtractorTest {
         var artifact = new VanillaRenderExtractor.Artifact(java.net.URI.create("https://example.invalid/a"),
                 "0000000000000000000000000000000000000000", Files.size(file));
         assertThrows(java.io.IOException.class, () -> VanillaRenderExtractor.verify(file, artifact));
+    }
+
+    @Test
+    void expandsFormalReleaseRangesOldestFirst() throws Exception {
+        JsonObject manifest = com.google.gson.JsonParser.parseString("""
+                {"versions":[
+                  {"id":"26.1","type":"release"},
+                  {"id":"1.21.2-pre1","type":"snapshot"},
+                  {"id":"1.21.1","type":"release"},
+                  {"id":"1.20.5","type":"release"},
+                  {"id":"1.19.4","type":"release"}
+                ]}
+                """).getAsJsonObject();
+        assertIterableEquals(java.util.List.of("1.19.4", "1.20.5", "1.21.1", "26.1"),
+                VanillaRenderExtractor.resolveVersions(manifest, java.util.List.of("1.19.4..26.1")));
     }
 }

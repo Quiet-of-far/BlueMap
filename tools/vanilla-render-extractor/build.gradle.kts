@@ -30,7 +30,7 @@ tasks.test {
 
 tasks.register<JavaExec>("generateCatalog") {
     group = "generation"
-    description = "Downloads verified Mojang client inputs and generates vanilla render source catalogs."
+    description = "Downloads verified Mojang client inputs and generates vanilla render source catalogs; ranges use oldest..newest."
     classpath = sourceSets.main.get().runtimeClasspath
     mainClass = application.mainClass
     val versions = providers.gradleProperty("minecraftVersions").orElse("1.21.1")
