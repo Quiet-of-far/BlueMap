@@ -17,6 +17,7 @@ class ResourcePackTextureFilterTest {
     @Test
     void keepsNbtSelectedBannerAndPaintingTextures() {
         assertTrue(ResourcePack.isDynamicallyReferencedTexture(Key.minecraft("entity/banner/stripe_left")));
+        assertTrue(ResourcePack.isDynamicallyReferencedTexture(Key.minecraft("entity/enchanting_table_book")));
         assertTrue(ResourcePack.isDynamicallyReferencedTexture(new Key("custom", "entity/banner/logo")));
         assertTrue(ResourcePack.isDynamicallyReferencedTexture(new Key("custom", "painting/poster")));
         assertFalse(ResourcePack.isDynamicallyReferencedTexture(Key.minecraft("block/stone")));

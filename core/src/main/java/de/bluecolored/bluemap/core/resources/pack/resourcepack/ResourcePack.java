@@ -398,6 +398,10 @@ public class ResourcePack extends Pack {
     static boolean isDynamicallyReferencedTexture(Key key) {
         String value = key.getValue();
         return value.startsWith("entity/banner/") || value.startsWith("painting/")
+                // The enchanting-table book is emitted by the block-entity
+                // overlay renderer rather than a JSON model, so it must stay
+                // in the lazy texture source as well.
+                || value.equals("entity/enchanting_table_book")
                 // Villager and wandering-trader textures are composed at render
                 // time from several independently selected layers.
                 || value.equals("entity/villager/villager")
