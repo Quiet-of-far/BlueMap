@@ -9,6 +9,13 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import org.objectweb.asm.ClassReader;
+import org.objectweb.asm.Type;
+import org.objectweb.asm.tree.AbstractInsnNode;
+import org.objectweb.asm.tree.ClassNode;
+import org.objectweb.asm.tree.FieldInsnNode;
+import org.objectweb.asm.tree.LdcInsnNode;
+import org.objectweb.asm.tree.MethodInsnNode;
+import org.objectweb.asm.tree.TypeInsnNode;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -30,6 +37,8 @@ import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
+import java.util.TreeSet;
+import java.util.Set;
 import java.util.jar.JarEntry;
 import java.util.jar.JarFile;
 
@@ -86,7 +95,8 @@ public final class VanillaRenderExtractor {
         Map<String, String> namedClasses = parseOfficialMappings(mappingsFile);
         Catalog catalog = inspectClient(clientJar, namedClasses);
         JsonObject lock = new JsonObject();
-        lock.addProperty("schema", 1);
+        lock.addProperty("schema", 2);
+        lock.addProperty("extractor", "bytecode-closure-v2");
         lock.addProperty("minecraftVersion", versionId);
         lock.addProperty("versionJsonSha1", versionSha);
         lock.add("client", client.toJson());
@@ -239,9 +249,10 @@ public final class VanillaRenderExtractor {
                     ClassReader reader = new ClassReader(in);
                     String named = names.get(reader.getClassName());
                     if (named == null) continue;
-                    ClassEntry value = new ClassEntry(named, reader.getClassName(), reader.getSuperName());
+                    ClassEntry value = inspectClass(reader, named, names);
                     if (named.startsWith("net.minecraft.client.model.")) models.add(value);
-                    if (named.startsWith("net.minecraft.client.renderer.entity.")) renderers.add(value);
+                    if (named.startsWith("net.minecraft.client.renderer.entity.")
+                            || named.startsWith("net.minecraft.client.renderer.blockentity.")) renderers.add(value);
                 }
             }
         }
@@ -249,6 +260,52 @@ public final class VanillaRenderExtractor {
         models.sort(comparator);
         renderers.sort(comparator);
         return new Catalog(models, renderers);
+    }
+
+    static ClassEntry inspectClass(ClassReader reader, String named, Map<String, String> names) {
+        ClassNode node = new ClassNode();
+        reader.accept(node, ClassReader.SKIP_DEBUG | ClassReader.SKIP_FRAMES);
+        Set<String> references = new TreeSet<>();
+        Set<String> resources = new TreeSet<>();
+        addReference(references, names, node.superName);
+        if (node.interfaces != null) for (String value : node.interfaces) addReference(references, names, value);
+
+        node.methods.forEach(method -> {
+            for (AbstractInsnNode instruction : method.instructions) {
+                if (instruction instanceof MethodInsnNode call) addReference(references, names, call.owner);
+                else if (instruction instanceof FieldInsnNode field) addReference(references, names, field.owner);
+                else if (instruction instanceof TypeInsnNode type) addReference(references, names, type.desc);
+                else if (instruction instanceof LdcInsnNode constant) {
+                    if (constant.cst instanceof Type type) addReference(references, names, type.getInternalName());
+                    if (constant.cst instanceof String text && isRenderResource(text))
+                        resources.add(normalizeResource(text));
+                }
+            }
+        });
+        references.remove(named);
+        return new ClassEntry(named, node.name, node.superName,
+                List.copyOf(references), List.copyOf(resources));
+    }
+
+    private static void addReference(Set<String> target, Map<String, String> names, String internalName) {
+        if (internalName == null) return;
+        String named = names.get(internalName);
+        if (named != null && (named.startsWith("net.minecraft.client.model.")
+                || named.startsWith("net.minecraft.client.renderer."))) target.add(named);
+    }
+
+    static boolean isRenderResource(String value) {
+        String normalized = normalizeResource(value);
+        return normalized.startsWith("entity/") || normalized.startsWith("textures/entity/")
+                || normalized.startsWith("item/") || normalized.startsWith("textures/item/");
+    }
+
+    static String normalizeResource(String value) {
+        String result = value.replace('\\', '/');
+        if (result.startsWith("minecraft:")) result = result.substring("minecraft:".length());
+        if (result.startsWith("textures/")) result = result.substring("textures/".length());
+        if (result.endsWith(".png")) result = result.substring(0, result.length() - 4);
+        return result;
     }
 
     record Artifact(URI uri, String sha1, long size) {
@@ -261,12 +318,19 @@ public final class VanillaRenderExtractor {
         }
     }
 
-    record ClassEntry(String named, String obfuscated, String superObfuscated) {
+    record ClassEntry(String named, String obfuscated, String superObfuscated,
+                      List<String> references, List<String> resourcePaths) {
         JsonObject toJson() {
             JsonObject json = new JsonObject();
             json.addProperty("name", named);
             json.addProperty("obfuscatedName", obfuscated);
             if (superObfuscated != null) json.addProperty("superObfuscatedName", superObfuscated);
+            JsonArray referenceArray = new JsonArray();
+            references.forEach(referenceArray::add);
+            json.add("references", referenceArray);
+            JsonArray resourceArray = new JsonArray();
+            resourcePaths.forEach(resourceArray::add);
+            json.add("resourcePaths", resourceArray);
             return json;
         }
     }
@@ -274,13 +338,19 @@ public final class VanillaRenderExtractor {
     record Catalog(List<ClassEntry> models, List<ClassEntry> renderers) {
         JsonObject toJson() {
             JsonObject json = new JsonObject();
-            json.addProperty("schema", 1);
+            json.addProperty("schema", 2);
             JsonArray modelArray = new JsonArray();
             models.forEach(model -> modelArray.add(model.toJson()));
             JsonArray rendererArray = new JsonArray();
             renderers.forEach(renderer -> rendererArray.add(renderer.toJson()));
             json.add("models", modelArray);
             json.add("renderers", rendererArray);
+            TreeSet<String> closure = new TreeSet<>();
+            models.forEach(model -> closure.addAll(model.resourcePaths()));
+            renderers.forEach(renderer -> closure.addAll(renderer.resourcePaths()));
+            JsonArray resourceArray = new JsonArray();
+            closure.forEach(resourceArray::add);
+            json.add("resourceClosure", resourceArray);
             return json;
         }
     }

@@ -14,6 +14,8 @@ import java.util.Map;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertIterableEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 
 class VanillaRenderExtractorTest {
     @Test
@@ -50,5 +52,15 @@ class VanillaRenderExtractorTest {
                 """).getAsJsonObject();
         assertIterableEquals(java.util.List.of("1.19.4", "1.20.5", "1.21.1", "26.1"),
                 VanillaRenderExtractor.resolveVersions(manifest, java.util.List.of("1.19.4..26.1")));
+    }
+
+    @Test
+    void normalizesRendererTextureConstantsIntoAResourceClosure() {
+        assertTrue(VanillaRenderExtractor.isRenderResource("textures/entity/enchanting_table_book.png"));
+        assertEquals("entity/enchanting_table_book",
+                VanillaRenderExtractor.normalizeResource("minecraft:textures/entity/enchanting_table_book.png"));
+        assertEquals("entity/projectiles/arrow",
+                VanillaRenderExtractor.normalizeResource("textures/entity/projectiles/arrow.png"));
+        assertFalse(VanillaRenderExtractor.isRenderResource("sounds/entity/cow.ogg"));
     }
 }
