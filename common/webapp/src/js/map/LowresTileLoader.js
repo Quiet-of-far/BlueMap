@@ -34,6 +34,7 @@ import {
     Vector2
 } from "three";
 import {RevalidatingTextureLoader} from "../util/RevalidatingTextureLoader";
+import {prepareLowresBoundaryTexture} from "./lowres/LowresBoundaryHeights";
 
 export class LowresTileLoader {
 
@@ -75,6 +76,7 @@ export class LowresTileLoader {
             this.textureLoader.setRevalidatedUrls(this.revalidatedUrls);
             this.textureLoader.load(tileUrl,
                 async texture => {
+                    const hasTerrain = prepareLowresBoundaryTexture(texture);
                     texture.anisotropy = 1;
                     texture.generateMipmaps = false;
                     texture.magFilter = NearestFilter;
@@ -108,6 +110,9 @@ export class LowresTileLoader {
                                     this.tileSettings.tileSize.z / this.segments.y
                                 )
                             },
+                            preparedBoundaryHeights: {
+                                value: hasTerrain
+                            },
                             textureImage: {
                                 type: 't',
                                 value: texture
@@ -135,6 +140,7 @@ export class LowresTileLoader {
 
                     object.userData.tileUrl = tileUrl;
                     object.userData.tileType = "lowres";
+                    object.visible = hasTerrain;
 
                     object.updateMatrixWorld(true);
 

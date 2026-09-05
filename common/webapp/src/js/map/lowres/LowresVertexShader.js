@@ -34,6 +34,7 @@ uniform vec2 tileSize;
 uniform vec2 textureSize;
 uniform vec2 meshStep;
 uniform float voidHeight;
+uniform bool preparedBoundaryHeights;
 
 varying vec3 vPosition;
 varying vec3 vWorldPosition;
@@ -49,11 +50,11 @@ float metaToHeight(vec4 meta) {
 }
 
 vec2 posToMetaUV(vec2 pos) {
-	return vec2(pos.x / textureSize.x, pos.y / textureSize.y + 0.5);
+	return vec2((pos.x + 0.5) / textureSize.x, (pos.y + 0.5) / textureSize.y + 0.5);
 }
 
 float alphaAt(vec2 pos) {
-	return texture(textureImage, vec2(pos.x / textureSize.x, pos.y / textureSize.y)).a;
+	return texture(textureImage, vec2((pos.x + 0.5) / textureSize.x, (pos.y + 0.5) / textureSize.y)).a;
 }
 
 float heightAt(vec2 pos) {
@@ -100,8 +101,10 @@ void main() {
 	vPosition = position;
 	
 	vec4 meta = texture(textureImage, posToMetaUV(position.xz));
-	vec4 color = texture(textureImage, vec2(position.x / textureSize.x, position.z / textureSize.y));
-	float height = color.a > 0.0 ? metaToHeight(meta) : nearestVisibleHeight(position.xz);
+	vec4 color = texture(textureImage, vec2((position.x + 0.5) / textureSize.x,
+		(position.z + 0.5) / textureSize.y));
+	float height = color.a > 0.0 || preparedBoundaryHeights
+		? metaToHeight(meta) : nearestVisibleHeight(position.xz);
 	vPosition.y = height + 1.0 - position.x * 0.0001 - position.z * 0.0002; //including small offset-tilt to prevent z-fighting
 	
 	vec4 worldPos = modelMatrix * vec4(vPosition, 1);

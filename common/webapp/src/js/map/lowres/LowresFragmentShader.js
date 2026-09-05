@@ -72,11 +72,11 @@ float metaToLight(vec4 meta) {
 }
 
 vec2 posToColorUV(vec2 pos) {
-	return vec2(pos.x / textureSize.x, min(pos.y, tileSize.y) / textureSize.y);
+	return vec2((pos.x + 0.5) / textureSize.x, (min(pos.y, tileSize.y) + 0.5) / textureSize.y);
 }
 
 vec2 posToMetaUV(vec2 pos) {
-	return vec2(pos.x / textureSize.x, pos.y / textureSize.y + 0.5);
+	return vec2((pos.x + 0.5) / textureSize.x, (pos.y + 0.5) / textureSize.y + 0.5);
 }
 
 float visibleHeightOr(vec2 pos, float fallback) {

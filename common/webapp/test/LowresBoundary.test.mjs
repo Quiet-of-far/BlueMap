@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import {LOWRES_VERTEX_SHADER} from "../src/js/map/lowres/LowresVertexShader.js";
 import {LOWRES_FRAGMENT_SHADER} from "../src/js/map/lowres/LowresFragmentShader.js";
 import {readFileSync} from "node:fs";
+import {fillTransparentLowresHeights} from "../src/js/map/lowres/LowresBoundaryHeights.js";
 
 assert.match(LOWRES_FRAGMENT_SHADER, /if \(color\.a <= 0\.0\) discard;/,
     "transparent lowres fragments must be clipped at every distance");
@@ -22,3 +23,20 @@ assert.match(loaderSource, /this\.tileSettings\.tileSize\.x \/ this\.segments\.x
     "the asynchronous loader must read tile settings from the instance");
 assert.doesNotMatch(loaderSource, /value: new Vector2\(\s*tileSettings\.tileSize/,
     "the asynchronous loader must not close over the constructor parameter");
+
+// A one-column island in a negative-height world must extend its encoded
+// height across transparent coarse-grid vertices without changing alpha.
+const pixels = new Uint8ClampedArray(5 * 2 * 4);
+pixels[2 * 4 + 3] = 255;
+const metadata = 5 * 4;
+pixels[metadata + 2 * 4 + 1] = 0xff;
+pixels[metadata + 2 * 4 + 2] = 0xc5; // signed -59
+assert.equal(fillTransparentLowresHeights(pixels, 5, 2), true);
+for (let x = 0; x < 5; x++) {
+    assert.equal(pixels[x * 4 + 3], x === 2 ? 255 : 0, "colour alpha must be preserved");
+    assert.equal(pixels[metadata + x * 4 + 1], 0xff);
+    assert.equal(pixels[metadata + x * 4 + 2], 0xc5);
+}
+
+assert.equal(fillTransparentLowresHeights(new Uint8ClampedArray(3 * 2 * 4), 3, 2), false,
+    "an entirely transparent lowres tile must not produce a visible mesh");
