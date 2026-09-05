@@ -16,37 +16,68 @@ import de.bluecolored.bluemap.entities.entity.DroppedItem;
 import de.bluecolored.bluemap.core.world.mca.entity.ItemStackData;
 import de.bluecolored.bluemap.core.util.Key;
 
+import java.util.SplittableRandom;
+
 /** Renders the persisted item stack of a dropped-item entity. */
 public class DroppedItemRenderer implements EntityRenderer {
     private final StaticItemRenderer itemRenderer;
+    private final StaticProjectileRenderer projectileRenderer;
 
     public DroppedItemRenderer(ResourcePack resourcePack, TextureGallery textureGallery, RenderSettings settings) {
         this.itemRenderer = new StaticItemRenderer(resourcePack, textureGallery, settings);
+        this.projectileRenderer = new StaticProjectileRenderer(resourcePack, textureGallery, settings);
     }
 
     @Override
     public void render(Entity entity, BlockNeighborhood block, Part part, TileModelView model) {
         if (!(entity instanceof DroppedItem dropped)) return;
+        if (!entity.getId().equals(Key.minecraft("item"))) {
+            projectileRenderer.render(entity, dropped, block, model);
+            if (part.isTransformed()) model.transform(part.getTransformMatrix());
+            return;
+        }
         ItemStackData stack = dropped.stack();
-        if (stack == null) stack = defaultProjectile(entity.getId().getValue());
         if (stack == null) return;
         int start = model.getTileModel().size();
         if (itemRenderer.render(entity, block, stack, "ground", model.initialize())) {
+            int faceCount = model.getTileModel().size() - start;
+            float yaw = stableYaw(entity);
             model.initialize(start).translate(-0.5f, -0.5f, -0.5f)
-                    .scale(0.65f, 0.65f, 0.65f).translate(0f, 0.18f, 0f);
+                    .rotate(yaw, 0f, 1f, 0f).translate(0f, 0.23f, 0f);
+            duplicateCopies(entity, model, start, faceCount, copiesForCount(stack.getCount()));
         }
         if (part.isTransformed()) model.transform(part.getTransformMatrix());
     }
 
-    private static ItemStackData defaultProjectile(String id) {
-        String item = switch (id) {
-            case "arrow", "spectral_arrow", "trident", "snowball", "egg", "ender_pearl",
-                 "eye_of_ender", "wind_charge", "experience_bottle" -> id;
-            case "breeze_wind_charge" -> "wind_charge";
-            case "fireball", "small_fireball", "dragon_fireball" -> "fire_charge";
-            case "potion" -> "splash_potion";
-            default -> null;
-        };
-        return item == null ? null : new ItemStackData(Key.minecraft(item));
+    static int copiesForCount(int count) {
+        if (count <= 1) return 1;
+        if (count <= 16) return 2;
+        if (count <= 32) return 3;
+        if (count <= 48) return 4;
+        return 5;
     }
+
+    private static float stableYaw(Entity entity) {
+        long seed = entity.getUuid() == null ? 0L
+                : entity.getUuid().getMostSignificantBits() ^ entity.getUuid().getLeastSignificantBits();
+        return new SplittableRandom(seed).nextFloat() * 360f;
+    }
+
+    private static void duplicateCopies(Entity entity, TileModelView view, int sourceStart,
+                                        int faceCount, int copies) {
+        if (faceCount <= 0 || copies <= 1) return;
+        long seed = entity.getUuid() == null ? 0L
+                : entity.getUuid().getMostSignificantBits() ^ entity.getUuid().getLeastSignificantBits();
+        SplittableRandom random = new SplittableRandom(seed ^ 0x5deece66dL);
+        for (int copy = 1; copy < copies; copy++) {
+            int targetStart = view.getTileModel().add(faceCount);
+            for (int face = 0; face < faceCount; face++)
+                view.getTileModel().copyFace(sourceStart + face, targetStart + face);
+            view.initialize(targetStart)
+                    .translate((random.nextFloat() - 0.5f) * 0.16f,
+                            (random.nextFloat() - 0.5f) * 0.08f,
+                            (random.nextFloat() - 0.5f) * 0.16f);
+        }
+    }
+
 }

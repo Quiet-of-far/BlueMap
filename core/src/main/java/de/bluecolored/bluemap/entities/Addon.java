@@ -131,7 +131,8 @@ public class Addon implements Runnable {
         String[] staticItems = {
                 "arrow", "spectral_arrow", "trident", "snowball", "egg", "ender_pearl",
                 "eye_of_ender", "fireball", "small_fireball", "dragon_fireball",
-                "wind_charge", "breeze_wind_charge", "potion", "experience_bottle"
+                "wind_charge", "breeze_wind_charge", "potion", "experience_bottle",
+                "wither_skull", "llama_spit", "shulker_bullet", "firework_rocket"
         };
         for (String id : staticItems)
             EntityType.REGISTRY.register(new EntityType.Impl(Key.minecraft(id), DroppedItem.class));

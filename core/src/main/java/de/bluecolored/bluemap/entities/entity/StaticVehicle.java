@@ -6,6 +6,7 @@ package de.bluecolored.bluemap.entities.entity;
 import de.bluecolored.bluemap.core.world.mca.entity.MCAEntity;
 import de.bluecolored.bluenbt.NBTName;
 import lombok.Getter;
+import de.bluecolored.bluemap.core.world.BlockState;
 
 import java.util.Locale;
 
@@ -17,6 +18,15 @@ public class StaticVehicle extends MCAEntity {
     Object variant;
     @NBTName("ShowBottom") Boolean showBottom;
     @NBTName("BeamTarget") Object beamTarget;
+    @NBTName("DisplayState") BlockState displayState;
+    @NBTName("display_state") BlockState modernDisplayState;
+    @NBTName("DisplayOffset") Integer displayOffset;
+    @NBTName("display_offset") Integer modernDisplayOffset;
+    @NBTName("TNTFuse") int tntFuse = -1;
+    @NBTName("Fuse") int fuse = -1;
+    @NBTName("Fuel") int fuel;
+    @NBTName("PushX") double pushX;
+    @NBTName("PushZ") double pushZ;
 
     public String variantName() {
         Object value = variant != null ? variant : legacyType;
@@ -28,5 +38,22 @@ public class StaticVehicle extends MCAEntity {
 
     public boolean shouldShowBottom() {
         return showBottom == null || showBottom;
+    }
+
+    public BlockState resolvedDisplayState() {
+        return modernDisplayState != null ? modernDisplayState : displayState;
+    }
+
+    public int resolvedDisplayOffset() {
+        Integer value = modernDisplayOffset != null ? modernDisplayOffset : displayOffset;
+        return value == null ? 6 : value;
+    }
+
+    public int resolvedFuse() {
+        return tntFuse >= 0 ? tntFuse : fuse;
+    }
+
+    public boolean hasFuel() {
+        return fuel > 0;
     }
 }

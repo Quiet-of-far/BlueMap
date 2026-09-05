@@ -422,7 +422,15 @@ public class ResourcePack extends Pack {
                 || value.startsWith("entity/strider/")
                 || value.equals("entity/creeper/creeper_armor")
                 || value.equals("entity/cow/red_mooshroom")
-                || value.equals("entity/cow/brown_mooshroom");
+                || value.equals("entity/cow/brown_mooshroom")
+                // Programmatic projectile renderers do not have a JSON model
+                // from which the texture collector could discover these.
+                || value.startsWith("entity/projectiles/")
+                || value.equals("entity/enderdragon/dragon_fireball")
+                || value.equals("entity/trident")
+                || value.equals("entity/llama/spit")
+                || value.equals("entity/shulker/spark")
+                || value.startsWith("entity/wither/");
     }
 
     private Atlas getBlocksAtlas() {
