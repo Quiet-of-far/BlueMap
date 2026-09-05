@@ -369,18 +369,9 @@ def apply_static_pose(entity, root):
             "right_front_leg": (0.0, -math.pi / 4.0, -math.pi / 4.0),
             "left_front_leg": (0.0, math.pi / 4.0, math.pi / 4.0),
         }
-    elif entity in {"zombie", "zombie_villager", "zombified_piglin", "husk", "drowned"}:
-        rotations = {
-            "right_arm": (-math.pi / 2.0, 0.0, 0.0),
-            "left_arm": (-math.pi / 2.0, 0.0, 0.0),
-        }
-    elif entity in {"skeleton", "stray", "bogged", "wither_skeleton"}:
-        # Deterministic bow-ready stance. Persisted HandItems are attached to
-        # these anchors later; no transient attack animation is guessed.
-        rotations = {
-            "right_arm": (-math.pi / 2.0, -0.10, 0.0),
-            "left_arm": (-math.pi / 2.0, 0.55, 0.0),
-        }
+    # Attack state is not persisted for zombies or skeletons. Their static
+    # snapshot consequently retains the neutral layer pose; holding a weapon
+    # alone must not be interpreted as an active attack animation.
     elif entity == "pillager":
         rotations = {
             "right_arm": (-1.20, -0.35, 0.0),
@@ -545,7 +536,63 @@ def convert_asset_renderer(manifest, output_dir):
         print(output)
 
 
+def neutralize_static_poses(root):
+    """Remove guesses for transient attack poses from already generated catalogs.
+
+    This migration is deliberately deterministic so checked-in catalogs and a
+    fresh conversion receive the same neutral snapshot.
+    """
+    neutral_entities = {
+        "skeleton", "stray", "bogged", "wither_skeleton", "zombie",
+        "zombie_villager", "zombified_piglin", "husk", "drowned",
+    }
+    for entity in sorted(neutral_entities):
+        path = root / f"{entity}.json"
+        if not path.exists():
+            continue
+        data = json.loads(path.read_text())
+        changed = False
+        for element in data.get("elements", []):
+            if element.get("name") not in {"right_arm", "left_arm"}:
+                continue
+            matrix = element.get("transform")
+            if not matrix or len(matrix) != 16:
+                continue
+            sx = math.sqrt(matrix[0] ** 2 + matrix[4] ** 2 + matrix[8] ** 2)
+            sy = math.sqrt(matrix[1] ** 2 + matrix[5] ** 2 + matrix[9] ** 2)
+            sz = math.sqrt(matrix[2] ** 2 + matrix[6] ** 2 + matrix[10] ** 2)
+            element["transform"] = [
+                sx, 0.0, 0.0, matrix[3],
+                0.0, sy, 0.0, matrix[7],
+                0.0, 0.0, sz, matrix[11],
+                0.0, 0.0, 0.0, 1.0,
+            ]
+            element["part_rotation"] = [0.0, 0.0, 0.0]
+            changed = True
+        if changed:
+            path.write_text(json.dumps(data, indent=2) + "\n")
+            print(path)
+
+    # Inflated humanoid layers were formerly bottom-aligned independently.
+    # Restore their shared vanilla 24-pixel model origin.
+    for layer, offset in {"drowned_clothing": 0.25, "stray_clothing": 0.25,
+                          "bogged_clothing": 0.2, "wither_armor": 0.5}.items():
+        path = root / "layers" / f"{layer}.json"
+        if not path.exists():
+            continue
+        data = json.loads(path.read_text())
+        for element in data.get("elements", []):
+            matrix = element.get("transform")
+            if matrix and len(matrix) == 16:
+                matrix[7] -= offset
+        path.write_text(json.dumps(data, indent=2) + "\n")
+        print(path)
+
+
 def main():
+    if len(sys.argv) == 3 and sys.argv[1] == "--neutralize-static-poses":
+        neutralize_static_poses(Path(sys.argv[2]))
+        return
     if len(sys.argv) == 3 and sys.argv[1] == "--repair-generated":
         root = Path(sys.argv[2])
         for path in sorted(root.rglob("*.json")):
@@ -559,6 +606,7 @@ def main():
             "usage: convert_entity_model_json.py <source-dir> <output-dir> [entitystate-dir]\n"
             "   or: convert_entity_model_json.py --asset-renderer <entity_geometry.json> <output-dir>\n"
             "   or: convert_entity_model_json.py --repair-generated <generated-model-dir>"
+            "\n   or: convert_entity_model_json.py --neutralize-static-poses <generated-model-dir>"
         )
     source_dir, output_dir = map(Path, sys.argv[1:3])
     state_dir = Path(sys.argv[3]) if len(sys.argv) == 4 else None

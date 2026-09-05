@@ -91,7 +91,7 @@ public class VanillaMobRenderer extends CustomResourceModelRenderer {
             renderLayer(entity, block, "breeze_wind", Key.minecraft("entity/breeze/breeze_wind"), tileModel);
             renderOverlay(entity, block, model, Key.minecraft("entity/breeze/breeze_eyes"), tileModel);
         }
-        if (id.equals("wither") && mob.getInvulnerableTicks() > 0)
+        if (id.equals("wither") && mob.isWitherPowered())
             renderLayer(entity, block, "wither_armor", Key.minecraft("entity/wither/wither_armor"), tileModel);
         if (id.equals("stray"))
             renderLayer(entity, block, "stray_clothing", Key.minecraft("entity/skeleton/stray_overlay"), tileModel);
@@ -243,8 +243,7 @@ public class VanillaMobRenderer extends CustomResourceModelRenderer {
     }
 
     static boolean usesSeparateIllagerArms(String id, VanillaMob mob) {
-        return id.equals("pillager") || mob.isAggressiveState()
-                || mob.getEquipmentItem("mainhand") != null || mob.getEquipmentItem("offhand") != null;
+        return id.equals("pillager") || mob.isAggressiveState();
     }
 
     private static Model bindTexture(Model model, Key texture) {

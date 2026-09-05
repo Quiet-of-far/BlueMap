@@ -7,6 +7,7 @@ import de.bluecolored.bluenbt.NBTName;
 import lombok.Getter;
 
 import java.util.Map;
+import java.util.List;
 
 /**
  * Forward-compatible snapshot of persistent vanilla mob appearance fields.
@@ -45,6 +46,9 @@ public class VanillaMob extends AgeEntity {
     @NBTName("Sheared") boolean sheared;
     /** Wither spawn/charge timer; non-zero uses the charged armor layer. */
     @NBTName("Invul") int invulnerableTicks;
+    @NBTName("Health") float health = Float.NaN;
+    @NBTName("attributes") List<Map<String, Object>> attributes = List.of();
+    @NBTName("Attributes") List<Map<String, Object>> legacyAttributes = List.of();
 
     public boolean isBabyState() {
         return baby || getAge() < 0;
@@ -76,5 +80,22 @@ public class VanillaMob extends AgeEntity {
 
     public boolean hasSaddle() {
         return saddle || saddleItem != null && !saddleItem.isEmpty();
+    }
+
+    public float maxHealth(float vanillaDefault) {
+        List<Map<String, Object>> values = attributes == null || attributes.isEmpty()
+                ? legacyAttributes : attributes;
+        if (values == null) return vanillaDefault;
+        for (Map<String, Object> attribute : values) {
+            Object rawId = attribute.containsKey("id") ? attribute.get("id") : attribute.get("Name");
+            if (rawId == null || !rawId.toString().endsWith("max_health")) continue;
+            Object rawBase = attribute.containsKey("base") ? attribute.get("base") : attribute.get("Base");
+            if (rawBase instanceof Number number && number.floatValue() > 0f) return number.floatValue();
+        }
+        return vanillaDefault;
+    }
+
+    public boolean isWitherPowered() {
+        return !Float.isNaN(health) && health <= maxHealth(300f) * 0.5f;
     }
 }

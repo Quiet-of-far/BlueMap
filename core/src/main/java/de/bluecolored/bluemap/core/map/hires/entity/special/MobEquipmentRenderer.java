@@ -9,9 +9,11 @@ package de.bluecolored.bluemap.core.map.hires.entity.special;
 import de.bluecolored.bluemap.core.map.TextureGallery;
 import de.bluecolored.bluemap.core.map.hires.RenderSettings;
 import de.bluecolored.bluemap.core.map.hires.TileModelView;
+import de.bluecolored.bluemap.core.map.hires.block.BlockStateModelRenderer;
 import de.bluecolored.bluemap.core.resources.pack.resourcepack.ResourcePack;
 import de.bluecolored.bluemap.core.util.Key;
 import de.bluecolored.bluemap.core.world.Entity;
+import de.bluecolored.bluemap.core.world.BlockState;
 import de.bluecolored.bluemap.core.world.block.BlockNeighborhood;
 import de.bluecolored.bluemap.core.world.mca.entity.ItemStackData;
 import de.bluecolored.bluemap.core.world.mca.entity.MCAEntity;
@@ -20,7 +22,6 @@ import de.bluecolored.bluemap.entities.entity.VanillaMob;
 import de.bluecolored.bluemap.entities.model.EntitySkeleton;
 import de.bluecolored.bluemap.core.resources.ResourcePath;
 import de.bluecolored.bluemap.core.resources.pack.resourcepack.model.Model;
-import de.bluecolored.bluemap.core.util.math.MatrixM4f;
 
 import java.util.Set;
 
@@ -33,11 +34,13 @@ public final class MobEquipmentRenderer {
     );
 
     private final StaticItemRenderer itemRenderer;
+    private final BlockStateModelRenderer blockRenderer;
     private final ResourcePack resourcePack;
 
     public MobEquipmentRenderer(ResourcePack resourcePack, TextureGallery textureGallery,
                                 RenderSettings renderSettings) {
         this.itemRenderer = new StaticItemRenderer(resourcePack, textureGallery, renderSettings);
+        this.blockRenderer = new BlockStateModelRenderer(resourcePack, textureGallery, renderSettings);
         this.resourcePack = resourcePack;
     }
 
@@ -56,6 +59,7 @@ public final class MobEquipmentRenderer {
     }
 
     private void renderHands(Entity entity, MCAEntity mca, BlockNeighborhood block, TileModelView model) {
+        if (entity instanceof VanillaMob mob && !showsHeldItems(entity.getId().getValue(), mob)) return;
         ItemStackData main = mca.getEquipmentItem("mainhand");
         ItemStackData off = mca.getEquipmentItem("offhand");
         if (mca.isLeftHanded()) {
@@ -83,13 +87,16 @@ public final class MobEquipmentRenderer {
         // Vanilla ItemInHandLayer: ModelPart.translateAndRotate, X -90, Y 180,
         // then the handed offset. The generated bone already contains the model's
         // parent transforms and the ModelPart-to-BlueMap Y reflection.
-        MatrixM4f attachment = hand.blockTransform()
-                .rotate(-90f, 1f, 0f, 0f)
-                .rotate(180f, 0f, 1f, 0f)
-                .translate(right ? 1f / 16f : -1f / 16f, -0.125f, -0.625f);
+        // PoseStack post-multiplies these transforms. TileModelView applies
+        // transforms directly to vertices, therefore they must be issued in
+        // reverse order. Building one MatrixM4f with its pre-multiply helpers
+        // used to move the item behind and below the entity.
         model.initialize(start)
                 .translate(-0.5f, -0.5f, -0.5f)
-                .transform(attachment);
+                .translate(right ? 1f / 16f : -1f / 16f, 0.125f, -0.625f)
+                .rotate(180f, 0f, 1f, 0f)
+                .rotate(-90f, 1f, 0f, 0f)
+                .transform(hand.blockTransform());
     }
 
     private EntitySkeleton.Bone handBone(Entity entity, boolean right) {
@@ -116,7 +123,7 @@ public final class MobEquipmentRenderer {
 
         EntitySkeleton.Bone head = handBone(entity, "head");
         int start = model.getTileModel().size();
-        if (!itemRenderer.render(entity, block, new ItemStackData(mushroom), "fixed", model.initialize())) return;
+        if (!renderBlock(entity, block, mushroom, model.initialize())) return;
         TileModelView attachment = model.initialize(start)
                 .translate(-0.5f, -0.5f, -0.5f)
                 .translate(0f, -0.7f, -0.2f)
@@ -128,7 +135,7 @@ public final class MobEquipmentRenderer {
     private void renderBackMushroom(Entity entity, BlockNeighborhood block, TileModelView model, Key itemId,
                                     boolean second) {
         int start = model.getTileModel().size();
-        if (!itemRenderer.render(entity, block, new ItemStackData(itemId), "fixed", model.initialize())) return;
+        if (!renderBlock(entity, block, itemId, model.initialize())) return;
         TileModelView attachment = model.initialize(start)
                 .translate(-0.5f, -0.5f, -0.5f)
                 .scale(-1f, -1f, 1f)
@@ -144,5 +151,26 @@ public final class MobEquipmentRenderer {
         Model source = new ResourcePath<Model>(Key.MINECRAFT_NAMESPACE, "entity/generated/" + id)
                 .getResource(resourcePack.getModels()::get);
         return source == null ? null : EntitySkeleton.fromModel(source).bone(name);
+    }
+
+    static boolean showsHeldItems(String id, VanillaMob mob) {
+        // VindicatorRenderer's item layer is active only while the entity is
+        // aggressive. Merely having the normally saved iron axe is not enough.
+        return !"vindicator".equals(id) || mob.isAggressiveState();
+    }
+
+    private boolean renderBlock(Entity entity, BlockNeighborhood block, Key blockId, TileModelView target) {
+        int start = target.getTileModel().size();
+        boolean oldCulling = block.isModelFaceCullingEnabled();
+        block.setModelFaceCullingEnabled(false);
+        block.setIndependentModelLighting(block.getSunLightLevel(), block.getBlockLightLevel());
+        try {
+            blockRenderer.render(block, new BlockState(blockId), target.initialize(), new de.bluecolored.bluemap.core.util.math.Color());
+        } finally {
+            block.clearIndependentModelLighting();
+            block.setModelFaceCullingEnabled(oldCulling);
+        }
+        target.initialize(start);
+        return target.getSize() > 0;
     }
 }
