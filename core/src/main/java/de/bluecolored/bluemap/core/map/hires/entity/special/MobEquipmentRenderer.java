@@ -49,9 +49,12 @@ public final class MobEquipmentRenderer {
         if (HUMANOIDS.contains(id)) renderHands(entity, mca, block, model);
         if (entity instanceof SnowGolem golem && golem.isHasPumpkin())
             renderHeadBlock(entity, block, model, Key.minecraft("carved_pumpkin"));
-        if ("mooshroom".equals(id)) renderMooshrooms(entity, block, model,
-                entity instanceof VanillaMob mob && "brown".equals(mob.variantName())
-                        ? Key.minecraft("brown_mushroom") : Key.minecraft("red_mushroom"));
+        if ("mooshroom".equals(id) && entity instanceof VanillaMob mob
+                && !mob.isSheared() && !mob.isBabyState()) {
+            renderMooshrooms(entity, block, model,
+                    "brown".equals(mob.variantName())
+                            ? Key.minecraft("brown_mushroom") : Key.minecraft("red_mushroom"));
+        }
     }
 
     private void renderHands(Entity entity, MCAEntity mca, BlockNeighborhood block, TileModelView model) {
@@ -107,22 +110,47 @@ public final class MobEquipmentRenderer {
     }
 
     private void renderMooshrooms(Entity entity, BlockNeighborhood block, TileModelView model, Key mushroom) {
-        renderAttachment(entity, block, model, mushroom, 0.42f, 0f, 1.28f, 0.18f, 0f);
-        renderAttachment(entity, block, model, mushroom, 0.42f, 0f, 1.27f, 0.63f, 180f);
-        renderAttachment(entity, block, model, mushroom, 0.34f, 0f, 1.13f, -0.62f, -25f);
+        // MushroomCowMushroomLayer (1.21.1): two back mushrooms and one
+        // attached through the head ModelPart. The item model is centred in
+        // block coordinates before applying the renderer's source transforms.
+        renderBackMushroom(entity, block, model, mushroom, false);
+        renderBackMushroom(entity, block, model, mushroom, true);
+
+        EntitySkeleton.Bone head = handBone(entity, "head");
+        int start = model.getTileModel().size();
+        if (!itemRenderer.render(entity, block, new ItemStackData(mushroom), "fixed", model.initialize())) return;
+        TileModelView attachment = model.initialize(start)
+                .translate(-0.5f, -0.5f, -0.5f)
+                .translate(0f, -0.7f, -0.2f)
+                .rotate(-78f, 0f, 1f, 0f)
+                .scale(-1f, -1f, 1f);
+        if (head != null) attachment.transform(head.blockTransform());
     }
 
-    private void renderAttachment(Entity entity, BlockNeighborhood block, TileModelView model, Key itemId,
-                                  float scale, float x, float y, float z, float yaw) {
+    private void renderBackMushroom(Entity entity, BlockNeighborhood block, TileModelView model, Key itemId,
+                                    boolean second) {
         int start = model.getTileModel().size();
         if (!itemRenderer.render(entity, block, new ItemStackData(itemId), "fixed", model.initialize())) return;
-        model.initialize(start).translate(-0.5f, -0.5f, -0.5f).scale(scale, scale, scale)
-                .rotate(yaw, 0f, 1f, 0f).translate(x, y, z);
+        TileModelView attachment = model.initialize(start)
+                .translate(-0.5f, -0.5f, -0.5f)
+                .scale(-1f, -1f, 1f)
+                .rotate(-48f, 0f, 1f, 0f);
+        if (second) attachment.translate(0.1f, 0f, -0.6f).rotate(42f, 0f, 1f, 0f);
+        // LivingEntityRenderer's model-space Y reflection and 24-pixel
+        // baseline turn the source layer's -0.35 into +1.15 block units.
+        attachment.translate(0.2f, 1.15f, 0.5f);
     }
 
     private static boolean isBaby(Entity entity) {
         if (entity instanceof VanillaMob mob) return mob.isBabyState();
         if (entity instanceof Zombie zombie) return zombie.isBaby();
         return entity instanceof AgeEntity age && age.getAge() < 0;
+    }
+
+    private EntitySkeleton.Bone handBone(Entity entity, String name) {
+        String id = entity.getId().getValue();
+        Model source = new ResourcePath<Model>(Key.MINECRAFT_NAMESPACE, "entity/generated/" + id)
+                .getResource(resourcePack.getModels()::get);
+        return source == null ? null : EntitySkeleton.fromModel(source).bone(name);
     }
 }

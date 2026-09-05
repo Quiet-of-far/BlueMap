@@ -170,6 +170,10 @@ public class VanillaMobRenderer extends CustomResourceModelRenderer {
             case "strider" -> List.of(Key.minecraft("entity/strider/" +
                     ("cold".equals(mob.variantName()) ? "strider_cold" : "strider")),
                     Key.minecraft("entity/strider/strider"));
+            case "wither" -> mob.getInvulnerableTicks() > 0
+                    ? List.of(Key.minecraft("entity/wither/wither_invulnerable"),
+                              Key.minecraft("entity/wither/wither"))
+                    : List.of(Key.minecraft("entity/wither/wither"));
             case "wolf" -> wolfTextures(mob);
             default -> List.of();
         };
@@ -229,8 +233,7 @@ public class VanillaMobRenderer extends CustomResourceModelRenderer {
             case "pillager", "vindicator", "evoker", "illusioner" -> true;
             default -> false;
         }) {
-            boolean separateArms = id.equals("pillager")
-                    || mob.getEquipmentItem("mainhand") != null || mob.getEquipmentItem("offhand") != null;
+            boolean separateArms = usesSeparateIllagerArms(id, mob);
             return separateArms ? !"arms".equals(name)
                     : !"right_arm".equals(name) && !"left_arm".equals(name) && !"left_shoulder".equals(name);
         }
@@ -243,7 +246,10 @@ public class VanillaMobRenderer extends CustomResourceModelRenderer {
             int size = mob.getPhantomSize() != 0 ? mob.getPhantomSize() : mob.getSize();
             return 1f + Math.max(0, size) * 0.15f;
         }
-        if (id.equals("wither")) return 2f;
+        if (id.equals("wither")) {
+            float invulnerableScale = 2f - Math.min(220, Math.max(0, mob.getInvulnerableTicks())) / 220f * 0.5f;
+            return invulnerableScale;
+        }
         if (id.equals("elder_guardian")) return 2.35f;
         if (mob instanceof ArmorStand stand && stand.isSmall()) return 0.5f;
         if (mob.isBabyState() && switch (id) {
@@ -253,6 +259,11 @@ public class VanillaMobRenderer extends CustomResourceModelRenderer {
             default -> false;
         }) return 0.5f;
         return 1f;
+    }
+
+    static boolean usesSeparateIllagerArms(String id, VanillaMob mob) {
+        return id.equals("pillager") || mob.isAggressiveState()
+                || mob.getEquipmentItem("mainhand") != null || mob.getEquipmentItem("offhand") != null;
     }
 
     private static Model bindTexture(Model model, Key texture) {

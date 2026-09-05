@@ -40,6 +40,9 @@ public class VanillaMob extends AgeEntity {
     @NBTName("HasLeftHorn") boolean hasLeftHorn = true;
     @NBTName("HasRightHorn") boolean hasRightHorn = true;
     @NBTName("NoAI") boolean noAi;
+    /** Optional persistent mirrors used by command-created/static showcase mobs. */
+    @NBTName("Aggressive") boolean aggressive;
+    @NBTName("Sheared") boolean sheared;
     /** Wither spawn/charge timer; non-zero uses the charged armor layer. */
     @NBTName("Invul") int invulnerableTicks;
 
@@ -65,6 +68,10 @@ public class VanillaMob extends AgeEntity {
 
     public boolean isPoweredState() {
         return powered || poweredLowercase;
+    }
+
+    public boolean isAggressiveState() {
+        return aggressive;
     }
 
     public boolean hasSaddle() {
