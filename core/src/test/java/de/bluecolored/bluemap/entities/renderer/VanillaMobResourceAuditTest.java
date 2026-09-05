@@ -27,7 +27,7 @@ class VanillaMobResourceAuditTest {
         Path models = root.resolve("models/entity/generated");
 
         try (var files = Files.list(states)) {
-            assertEquals(135, files.filter(path -> path.toString().endsWith(".json")).count());
+            assertEquals(139, files.filter(path -> path.toString().endsWith(".json")).count());
         }
 
         int stateDriven = 0;

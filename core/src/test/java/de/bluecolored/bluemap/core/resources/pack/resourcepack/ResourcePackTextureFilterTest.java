@@ -41,5 +41,8 @@ class ResourcePackTextureFilterTest {
         assertTrue(ResourcePack.isDynamicallyReferencedTexture(Key.minecraft("entity/panda/brown_panda")));
         assertTrue(ResourcePack.isDynamicallyReferencedTexture(Key.minecraft("entity/shulker/shulker_red")));
         assertTrue(ResourcePack.isDynamicallyReferencedTexture(Key.minecraft("entity/creeper/creeper_armor")));
+        assertTrue(ResourcePack.isDynamicallyReferencedTexture(Key.minecraft("entity/projectiles/arrow")));
+        assertTrue(ResourcePack.isDynamicallyReferencedTexture(Key.minecraft("entity/enderdragon/dragon_fireball")));
+        assertTrue(ResourcePack.isDynamicallyReferencedTexture(Key.minecraft("entity/llama/spit")));
     }
 }
