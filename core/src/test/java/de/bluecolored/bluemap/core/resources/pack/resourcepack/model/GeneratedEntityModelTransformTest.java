@@ -106,8 +106,11 @@ class GeneratedEntityModelTransformTest {
         assertTrue(dragon.getElements().length >= 60, "static dragon must retain its neck and tail chains");
 
         Model zombie = readModel(modelRoot().resolve("zombie.json"));
-        assertEquals((float) -Math.PI / 2f,
+        assertEquals(0f,
                 elementsNamed(zombie, "right_arm").getFirst().getPartRotation().getX(), 0.001f);
+        Model skeleton = readModel(modelRoot().resolve("skeleton.json"));
+        assertEquals(0f,
+                elementsNamed(skeleton, "right_arm").getFirst().getPartRotation().getX(), 0.001f);
         Model pillager = readModel(modelRoot().resolve("pillager.json"));
         assertEquals(-1.2f, elementsNamed(pillager, "right_arm").getFirst().getPartRotation().getX(), 0.001f);
 

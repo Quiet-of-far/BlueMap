@@ -87,27 +87,31 @@ public class StaticVehicleRenderer extends CustomResourceModelRenderer {
         Model source = model("entity/generated/vehicles/end_crystal");
         if (source == null) return;
         if (crystal.shouldShowBottom())
-            renderFiltered(entity, block, source, "base", model, 2f, 0f, 0);
-        renderFiltered(entity, block, source, "glass", model, 2f, 60f,
-                RenderMaterial.NO_CULL | RenderMaterial.TRANSLUCENT | RenderMaterial.NO_DEPTH_WRITE);
-        renderFiltered(entity, block, source, "glass", model, 1.75f, 120f,
-                RenderMaterial.NO_CULL | RenderMaterial.TRANSLUCENT | RenderMaterial.NO_DEPTH_WRITE);
-        renderFiltered(entity, block, source, "cube", model, 1.53125f, 180f,
-                RenderMaterial.NO_CULL);
+            renderCrystalPart(entity, block, source, "base", model, 0);
+        renderCrystalPart(entity, block, source, "glass", model, 1);
+        renderCrystalPart(entity, block, source, "glass", model, 2);
+        renderCrystalPart(entity, block, source, "cube", model, 3);
         renderBeam(entity, crystal, block, model);
     }
 
-    private void renderFiltered(Entity entity, BlockNeighborhood block, Model source, String name,
-                                TileModelView view, float scale, float axisRotation, int flags) {
+    private void renderCrystalPart(Entity entity, BlockNeighborhood block, Model source, String name,
+                                   TileModelView view, int stage) {
         ArrayList<Element> elements = new ArrayList<>();
         for (Element element : source.getElements()) if (name.equals(element.getName())) elements.add(element.copy());
         int start = view.getTileModel().size();
         super.render(entity, block, new Model(source.getTextures(), elements.toArray(Element[]::new)),
-                TintColorProvider.NO_TINT, flags, view.initialize());
-        TileModelView rendered = view.initialize(start).scale(scale, scale, scale);
-        if (!"base".equals(name)) {
-            rendered.rotate(axisRotation, 1f, 0f, 1f).translate(0f, 1f, 0f);
+                TintColorProvider.NO_TINT, RenderMaterial.NO_CULL | RenderMaterial.FULLBRIGHT, view.initialize());
+
+        // EndCrystalRenderer at deterministic time zero. PoseStack appends
+        // transforms; TileModelView transforms vertices immediately, so walk
+        // the nested stack from the innermost operation back to the outermost.
+        TileModelView rendered = view.initialize(start);
+        for (int layer = stage; layer > 0; layer--) {
+            rendered.rotate(60f, 1f, 0f, 1f);
+            if (layer > 1) rendered.scale(0.875f, 0.875f, 0.875f);
         }
+        if (stage > 0) rendered.translate(0f, 0.95f, 0f); // 1.5 + getY(0) / 2
+        rendered.translate(0f, -0.5f, 0f).scale(2f, 2f, 2f);
     }
 
     private void renderBeam(Entity entity, StaticVehicle crystal, BlockNeighborhood block, TileModelView view) {

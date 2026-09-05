@@ -27,11 +27,15 @@ package de.bluecolored.bluemap.core.map.hires.block;
 import de.bluecolored.bluemap.core.logger.Logger;
 import de.bluecolored.bluemap.core.map.TextureGallery;
 import de.bluecolored.bluemap.core.map.hires.TileModelView;
+import de.bluecolored.bluemap.core.map.hires.RenderMaterial;
+import de.bluecolored.bluemap.core.map.hires.RenderSettings;
 import de.bluecolored.bluemap.core.map.hires.entity.special.SpecialEntityRenderUtil;
 import de.bluecolored.bluemap.core.map.hires.entity.special.PlayerSkinResolver;
 import de.bluecolored.bluemap.core.resources.pack.resourcepack.ResourcePack;
 import de.bluecolored.bluemap.core.resources.pack.resourcepack.font.MinecraftFont;
 import de.bluecolored.bluemap.core.resources.pack.resourcepack.texture.Texture;
+import de.bluecolored.bluemap.core.resources.ResourcePath;
+import de.bluecolored.bluemap.core.resources.pack.resourcepack.model.Model;
 import de.bluecolored.bluemap.core.util.Key;
 import de.bluecolored.bluemap.core.world.BlockEntity;
 import de.bluecolored.bluemap.core.world.block.BlockNeighborhood;
@@ -72,12 +76,15 @@ final class BlockEntityOverlayRenderer {
     private final TextureGallery textureGallery;
     private final PlayerSkinResolver playerSkinResolver;
     private final MinecraftFont font;
+    private final de.bluecolored.bluemap.entities.renderer.CustomResourceModelRenderer entityModelRenderer;
 
-    BlockEntityOverlayRenderer(ResourcePack resourcePack, TextureGallery textureGallery) {
+    BlockEntityOverlayRenderer(ResourcePack resourcePack, TextureGallery textureGallery, RenderSettings renderSettings) {
         this.resourcePack = resourcePack;
         this.textureGallery = textureGallery;
         this.playerSkinResolver = new PlayerSkinResolver(textureGallery);
         this.font = resourcePack.getFonts().getDefault();
+        this.entityModelRenderer = new de.bluecolored.bluemap.entities.renderer.CustomResourceModelRenderer(
+                resourcePack, textureGallery, renderSettings);
     }
 
     int playerSkinMaterial(BlockNeighborhood block) {
@@ -157,43 +164,26 @@ final class BlockEntityOverlayRenderer {
             return;
         }
 
-        int material = textureGallery.get(texture);
         int[] lights = decorationLight(block);
-        addEnchantingBook(model, material, lights[0], lights[1]);
-    }
-
-    static void addEnchantingBook(TileModelView model, int material, int skyLight, int blockLight) {
+        Model book = new ResourcePath<Model>(Key.MINECRAFT_NAMESPACE,
+                "entity/generated/overlays/enchanting_table_book").getResource(resourcePack.getModels()::get);
+        if (book == null) {
+            Logger.global.noFloodWarning("missing-enchanting-table-book-model",
+                    "Skipping enchanting-table book because its generated model is missing.");
+            return;
+        }
         int start = model.getTileModel().size();
-
-        // Covers, page blocks and the centre seam. A small real thickness is
-        // intentional: it preserves the silhouette under FrontSide culling
-        // while remaining visually equivalent to vanilla's near-zero lids.
-        int leftStart = model.getTileModel().size();
-        SpecialEntityRenderUtil.addBox(model.initialize(), material,
-                -0.39f, -0.018f, -0.31f, 0f, 0f, 0.31f, skyLight, blockLight);
-        model.initialize(leftStart).rotate(-9f, 0f, 0f, 1f);
-
-        int rightStart = model.getTileModel().size();
-        SpecialEntityRenderUtil.addBox(model.initialize(), material,
-                0f, -0.018f, -0.31f, 0.39f, 0f, 0.31f, skyLight, blockLight);
-        model.initialize(rightStart).rotate(9f, 0f, 0f, 1f);
-
-        int leftPagesStart = model.getTileModel().size();
-        SpecialEntityRenderUtil.addBox(model.initialize(), material,
-                -0.34f, 0f, -0.27f, -0.015f, 0.055f, 0.27f, skyLight, blockLight);
-        model.initialize(leftPagesStart).rotate(-9f, 0f, 0f, 1f);
-
-        int rightPagesStart = model.getTileModel().size();
-        SpecialEntityRenderUtil.addBox(model.initialize(), material,
-                0.015f, 0f, -0.27f, 0.34f, 0.055f, 0.27f, skyLight, blockLight);
-        model.initialize(rightPagesStart).rotate(9f, 0f, 0f, 1f);
-
-        SpecialEntityRenderUtil.addBox(model.initialize(), material,
-                -0.025f, -0.025f, -0.31f, 0.025f, 0.045f, 0.31f, skyLight, blockLight);
-
-        // Vanilla floats the book above the table. Its transient yaw and page
-        // animation are not serialized, so use a deterministic diagonal pose.
-        model.initialize(start).rotate(-22.5f, 0f, 1f, 0f).translate(0.5f, 1.12f, 0.5f);
+        block.setIndependentModelLighting(lights[0], lights[1]);
+        try {
+            entityModelRenderer.render(null, block, book,
+                    de.bluecolored.bluemap.entities.renderer.CustomResourceModelRenderer.TintColorProvider.NO_TINT,
+                    RenderMaterial.NO_CULL, model.initialize());
+        } finally {
+            block.clearIndependentModelLighting();
+        }
+        // EnchantTableRenderer: T(.5,.75,.5), T(0,.1,0), Rz(80deg).
+        // TileModelView acts on vertices immediately, hence reverse the calls.
+        model.initialize(start).rotate(80f, 0f, 0f, 1f).translate(0.5f, 0.85f, 0.5f);
     }
 
     private BufferedImage signTexture(SignBlockEntity.TextData data) {

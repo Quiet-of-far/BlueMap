@@ -292,7 +292,7 @@ def convert(source, entity, texture):
                         "Static reference geometry from EntityModelJson (MIT); converted for ReBlueMap.")
 
 
-def convert_data(data, entity, texture, credit):
+def convert_data(data, entity, texture, credit, baseline_override=None):
     material = data.get("material", {})
     tw = float(material.get("xTexSize", 64))
     th = float(material.get("yTexSize", 32))
@@ -304,7 +304,7 @@ def convert_data(data, entity, texture, credit):
 
     # EntityModelJson uses a downward-positive model Y. Find the transformed
     # lowest point so the final BlueMap model remains anchored at its feet.
-    baseline = max(
+    baseline = baseline_override if baseline_override is not None else max(
         transform_point(cube["matrix"], corner)[1]
         for cube in cubes
         for corner in (
@@ -348,11 +348,118 @@ def convert_data(data, entity, texture, credit):
             "faces": faces,
         })
     return {
+        "entity_uv_layout": 2,
         "credit": credit,
         "texture_size": [int(tw), int(th)],
         "textures": {"0": texture},
         "elements": elements,
     }
+
+
+def enchanting_book_model():
+    """1.21.1 BookModel at time=0, open=1, page phases .1/.9."""
+    spread = 1.25
+    page_x = math.sin(spread)
+    def part(origin, size, u, v, **pose):
+        return {"partPose": pose, "cubes": [{"origin": origin, "dimensions": size,
+                "texCoord": {"u": u, "v": v}}], "children": {}}
+    children = {
+        "left_lid": part([-6, -5, -.005], [6, 10, .005], 0, 0,
+                         x=0, y=0, z=-1, yRot=math.pi + spread),
+        "right_lid": part([0, -5, -.005], [6, 10, .005], 16, 0,
+                          x=0, y=0, z=1, yRot=-spread),
+        "seam": part([-1, -5, 0], [2, 10, .005], 12, 0,
+                     x=0, y=0, z=0, yRot=math.pi / 2),
+        "left_pages": part([0, -4, -.99], [5, 8, 1], 0, 10,
+                           x=page_x, y=0, z=0, yRot=spread),
+        "right_pages": part([0, -4, -.01], [5, 8, 1], 12, 10,
+                            x=page_x, y=0, z=0, yRot=-spread),
+        "flip_page1": part([0, -4, 0], [5, 8, .005], 24, 10,
+                           x=page_x, y=0, z=0, yRot=1.0),
+        "flip_page2": part([0, -4, 0], [5, 8, .005], 24, 10,
+                           x=page_x, y=0, z=0, yRot=-1.0),
+    }
+    return {"material": {"xTexSize": 64, "yTexSize": 32},
+            "mesh": {"root": {"children": children}}}
+
+
+def wind_charge_model():
+    """1.21.1 WindChargeModel at the deterministic zero-time phase."""
+    children = {"bone": {"partPose": {}, "cubes": [], "children": {
+        "wind": {"partPose": {"yRot": 0.0}, "cubes": [
+            {"origin": [-4, -1, -4], "dimensions": [8, 2, 8], "texCoord": {"u": 15, "v": 20}},
+            {"origin": [-3, -2, -3], "dimensions": [6, 4, 6], "texCoord": {"u": 0, "v": 9}},
+        ], "children": {}},
+        "wind_charge": {"partPose": {"yRot": 0.0}, "cubes": [
+            {"origin": [-2, -2, -2], "dimensions": [4, 4, 4], "texCoord": {"u": 0, "v": 0}},
+        ], "children": {}},
+    }}}
+    return {"material": {"xTexSize": 64, "yTexSize": 32},
+            "mesh": {"root": {"children": children}}}
+
+
+def generate_special_models(root):
+    overlay = root / "overlays" / "enchanting_table_book.json"
+    overlay.parent.mkdir(parents=True, exist_ok=True)
+    overlay.write_text(json.dumps(convert_data(
+        enchanting_book_model(), "enchanting_table_book", "entity/enchanting_table_book",
+        "Minecraft 1.21.1 BookModel geometry and deterministic setupAnim pose from Mojang mappings.", 0.0
+    ), indent=2) + "\n")
+    projectile = root / "projectiles" / "wind_charge.json"
+    projectile.parent.mkdir(parents=True, exist_ok=True)
+    projectile.write_text(json.dumps(convert_data(
+        wind_charge_model(), "wind_charge", "entity/projectiles/wind_charge",
+        "Minecraft 1.21.1 WindChargeModel geometry and zero-time pose from Mojang mappings.", 0.0
+    ), indent=2) + "\n")
+
+    # EndCrystalModel is not a living model: its origin stays at y=0 and the
+    # renderer supplies the complete nested transform.
+    crystal = root / "vehicles" / "end_crystal.json"
+    data = json.loads(crystal.read_text())
+    for element in data.get("elements", []):
+        element["transform"][7] = 0.0
+    crystal.write_text(json.dumps(data, indent=2) + "\n")
+
+    # Breeze main and wind-layer models share the normal living-model origin.
+    # The old per-file floor alignment lowered only the solid body by this
+    # amount while the wind model happened to retain its correct foot anchor.
+    breeze = root / "breeze.json"
+    data = json.loads(breeze.read_text())
+    anchor = next(element["transform"][7] for element in data.get("elements", [])
+                  if element.get("name") == "head" and element.get("parent") == "root")
+    delta = 24.0 - anchor
+    for element in data.get("elements", []):
+        element["transform"][7] += delta
+    breeze.write_text(json.dumps(data, indent=2) + "\n")
+
+    # BoatModel.setupAnim at zero rowing time. The method updates X/Y while
+    # retaining the layer's small Z tilt.
+    paddle_x = (-math.pi / 3 + -math.pi / 12) / 2
+    paddle_y = (-math.pi / 4) + (math.pi / 2) * ((math.sin(1.0) + 1.0) / 2.0)
+    for path in sorted((root / "vehicles").glob("**/*boat/*.json")):
+        data = json.loads(path.read_text())
+        for element in data.get("elements", []):
+            name = element.get("name")
+            if name not in {"left_paddle", "right_paddle"}:
+                continue
+            pivot = element["pivot"]
+            old = element["transform"]
+            baseline = old[7] + pivot[1]
+            pose = {"x": pivot[0], "y": pivot[1], "z": pivot[2],
+                    "xRot": paddle_x,
+                    "yRot": paddle_y if name == "left_paddle" else math.pi - paddle_y,
+                    "zRot": element["part_rotation"][2]}
+            baked = multiply(multiply(translation(0, baseline, 0),
+                                      [[1, 0, 0, 0], [0, -1, 0, 0], [0, 0, 1, 0], [0, 0, 0, 1]]),
+                             multiply(part_matrix(pose),
+                                      [[1, 0, 0, 0], [0, -1, 0, 0], [0, 0, 1, 0], [0, 0, 0, 1]]))
+            element["part_rotation"] = [pose["xRot"], pose["yRot"], pose["zRot"]]
+            element["transform"] = [value for row in baked for value in row]
+        path.write_text(json.dumps(data, indent=2) + "\n")
+    print(overlay)
+    print(projectile)
+    print(crystal)
+    print(breeze)
 
 
 def apply_static_pose(entity, root):
@@ -590,6 +697,9 @@ def neutralize_static_poses(root):
 
 
 def main():
+    if len(sys.argv) == 3 and sys.argv[1] == "--generate-special-models":
+        generate_special_models(Path(sys.argv[2]))
+        return
     if len(sys.argv) == 3 and sys.argv[1] == "--neutralize-static-poses":
         neutralize_static_poses(Path(sys.argv[2]))
         return
@@ -607,6 +717,7 @@ def main():
             "   or: convert_entity_model_json.py --asset-renderer <entity_geometry.json> <output-dir>\n"
             "   or: convert_entity_model_json.py --repair-generated <generated-model-dir>"
             "\n   or: convert_entity_model_json.py --neutralize-static-poses <generated-model-dir>"
+            "\n   or: convert_entity_model_json.py --generate-special-models <generated-model-dir>"
         )
     source_dir, output_dir = map(Path, sys.argv[1:3])
     state_dir = Path(sys.argv[3]) if len(sys.argv) == 4 else None

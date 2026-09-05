@@ -10,6 +10,8 @@ import de.bluecolored.bluemap.core.map.hires.TileModelView;
 import de.bluecolored.bluemap.core.map.hires.entity.special.SpecialEntityRenderUtil;
 import de.bluecolored.bluemap.core.map.hires.entity.special.StaticItemRenderer;
 import de.bluecolored.bluemap.core.resources.pack.resourcepack.ResourcePack;
+import de.bluecolored.bluemap.core.resources.ResourcePath;
+import de.bluecolored.bluemap.core.resources.pack.resourcepack.model.Model;
 import de.bluecolored.bluemap.core.util.Key;
 import de.bluecolored.bluemap.core.world.Entity;
 import de.bluecolored.bluemap.core.world.block.BlockNeighborhood;
@@ -20,10 +22,12 @@ import de.bluecolored.bluemap.entities.entity.DroppedItem;
 final class StaticProjectileRenderer {
     private final StaticItemRenderer itemRenderer;
     private final TextureGallery textures;
+    private final CustomResourceModelRenderer modelRenderer;
 
     StaticProjectileRenderer(ResourcePack resourcePack, TextureGallery textures, RenderSettings settings) {
         this.itemRenderer = new StaticItemRenderer(resourcePack, textures, settings);
         this.textures = textures;
+        this.modelRenderer = new CustomResourceModelRenderer(resourcePack, textures, settings);
     }
 
     void render(Entity entity, DroppedItem data, BlockNeighborhood block, TileModelView target) {
@@ -32,12 +36,21 @@ final class StaticProjectileRenderer {
             case "arrow", "spectral_arrow" -> renderArrow(entity, id, block, target);
             case "trident" -> renderTrident(entity, block, target);
             case "dragon_fireball" -> renderSprite(entity, Key.minecraft("entity/enderdragon/dragon_fireball"), 1f, block, target);
-            case "wind_charge", "breeze_wind_charge" -> renderSprite(entity, Key.minecraft("entity/projectiles/wind_charge"), 0.65f, block, target);
+            case "wind_charge", "breeze_wind_charge" -> renderWindCharge(entity, block, target);
             case "llama_spit" -> renderSprite(entity, Key.minecraft("entity/llama/spit"), 0.5f, block, target);
             case "shulker_bullet" -> renderSprite(entity, Key.minecraft("entity/shulker/spark"), 0.5f, block, target);
             case "wither_skull" -> renderSprite(entity, Key.minecraft("entity/wither/wither_invulnerable"), 0.65f, block, target);
             default -> renderThrownItem(entity, data, block, target);
         }
+    }
+
+    private void renderWindCharge(Entity entity, BlockNeighborhood block, TileModelView target) {
+        Model model = new ResourcePath<Model>(Key.MINECRAFT_NAMESPACE,
+                "entity/generated/projectiles/wind_charge").getResource(modelRenderer.getModelProvider());
+        if (model == null) return;
+        modelRenderer.render(entity, block, model, CustomResourceModelRenderer.TintColorProvider.NO_TINT,
+                RenderMaterial.NO_CULL | RenderMaterial.TRANSLUCENT | RenderMaterial.FULLBRIGHT,
+                target.initialize());
     }
 
     private void renderArrow(Entity entity, String id, BlockNeighborhood block, TileModelView target) {

@@ -116,7 +116,7 @@ public class CustomResourceModelRenderer implements EntityRenderer {
         render(entity, block, model, tintProvider, null, 0, tileModel);
     }
 
-    void render(Entity entity, BlockNeighborhood block, Model model, TintColorProvider tintProvider,
+    public void render(@Nullable Entity entity, BlockNeighborhood block, Model model, TintColorProvider tintProvider,
                 int materialFlags, TileModelView tileModel) {
         render(entity, block, model, tintProvider, null, materialFlags, tileModel);
     }
@@ -229,9 +229,9 @@ public class CustomResourceModelRenderer implements EntityRenderer {
                 ? "#" + variable.getReferenceName()
                 : String.valueOf(variable.getTexturePath(modelResource.getTextures()::get));
         Logger.global.noFloodWarning(
-                "missing-entity-texture-" + entity.getId().getFormatted() + "-" + textureKey,
+                "missing-entity-texture-" + (entity == null ? "overlay" : entity.getId().getFormatted()) + "-" + textureKey,
                 "Skipping a %s face on %s because texture '%s' could not be resolved."
-                        .formatted(faceDir.name().toLowerCase(), entity.getId().getFormatted(), textureKey)
+                        .formatted(faceDir.name().toLowerCase(), entity == null ? "static overlay" : entity.getId().getFormatted(), textureKey)
         );
     }
 
@@ -387,7 +387,7 @@ public class CustomResourceModelRenderer implements EntityRenderer {
 
     }
 
-    interface TintColorProvider {
+    public interface TintColorProvider {
         TintColorProvider NO_TINT = (index, color) -> color.set(1f, 1f, 1f, 1f, true);
         void setTintColor(int tintIndex, Color target);
     }

@@ -89,7 +89,7 @@ public class ResourceModelRenderer implements BlockRenderer {
         this.textureGallery = textureGallery;
         this.renderSettings = renderSettings;
         this.blockColorCalculator = resourcePack.createBlockColorCalculator();
-        this.blockEntityOverlayRenderer = new BlockEntityOverlayRenderer(resourcePack, textureGallery);
+        this.blockEntityOverlayRenderer = new BlockEntityOverlayRenderer(resourcePack, textureGallery, renderSettings);
 
         for (int i = 0; i < corners.length; i++) corners[i] = new VectorM3f(0, 0, 0);
         for (int i = 0; i < rawUvs.length; i++) rawUvs[i] = new VectorM2f(0, 0);
