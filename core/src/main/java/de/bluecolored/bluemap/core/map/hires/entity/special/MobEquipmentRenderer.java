@@ -15,10 +15,8 @@ import de.bluecolored.bluemap.core.world.Entity;
 import de.bluecolored.bluemap.core.world.block.BlockNeighborhood;
 import de.bluecolored.bluemap.core.world.mca.entity.ItemStackData;
 import de.bluecolored.bluemap.core.world.mca.entity.MCAEntity;
-import de.bluecolored.bluemap.entities.entity.AgeEntity;
 import de.bluecolored.bluemap.entities.entity.SnowGolem;
 import de.bluecolored.bluemap.entities.entity.VanillaMob;
-import de.bluecolored.bluemap.entities.entity.Zombie;
 import de.bluecolored.bluemap.entities.model.EntitySkeleton;
 import de.bluecolored.bluemap.core.resources.ResourcePath;
 import de.bluecolored.bluemap.core.resources.pack.resourcepack.model.Model;
@@ -139,12 +137,6 @@ public final class MobEquipmentRenderer {
         // LivingEntityRenderer's model-space Y reflection and 24-pixel
         // baseline turn the source layer's -0.35 into +1.15 block units.
         attachment.translate(0.2f, 1.15f, 0.5f);
-    }
-
-    private static boolean isBaby(Entity entity) {
-        if (entity instanceof VanillaMob mob) return mob.isBabyState();
-        if (entity instanceof Zombie zombie) return zombie.isBaby();
-        return entity instanceof AgeEntity age && age.getAge() < 0;
     }
 
     private EntitySkeleton.Bone handBone(Entity entity, String name) {

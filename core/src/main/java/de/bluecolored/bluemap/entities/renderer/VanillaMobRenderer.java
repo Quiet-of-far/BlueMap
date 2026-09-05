@@ -38,9 +38,11 @@ public class VanillaMobRenderer extends CustomResourceModelRenderer {
             0x9d9d97, 0x169c9c, 0x8932b8, 0x3c44aa, 0x835432, 0x5e7c16, 0xb02e26, 0x1d1d21
     };
     private final Map<Integer, Key> wolfCollars = new ConcurrentHashMap<>();
+    private final VanillaEntityRenderRecipe recipe;
 
     public VanillaMobRenderer(ResourcePack resourcePack, TextureGallery textureGallery, RenderSettings renderSettings) {
         super(resourcePack, textureGallery, renderSettings);
+        this.recipe = VanillaEntityRenderRecipe.forVersion(resourcePack.getMinecraftVersionId());
     }
 
     @Override
@@ -98,7 +100,7 @@ public class VanillaMobRenderer extends CustomResourceModelRenderer {
         if (id.equals("drowned"))
             renderLayer(entity, block, "drowned_clothing", Key.minecraft("entity/zombie/drowned_outer_layer"), tileModel);
 
-        float scale = scale(id, mob);
+        float scale = recipe.scale(id, mob);
         if (scale != 1f) tileModel.scale(scale, scale, scale);
         if (part.isTransformed()) tileModel.transform(part.getTransformMatrix());
     }
@@ -238,27 +240,6 @@ public class VanillaMobRenderer extends CustomResourceModelRenderer {
                     : !"right_arm".equals(name) && !"left_arm".equals(name) && !"left_shoulder".equals(name);
         }
         return true;
-    }
-
-    private static float scale(String id, VanillaMob mob) {
-        if (id.equals("slime") || id.equals("magma_cube")) return Math.max(1, mob.getSize() + 1);
-        if (id.equals("phantom")) {
-            int size = mob.getPhantomSize() != 0 ? mob.getPhantomSize() : mob.getSize();
-            return 1f + Math.max(0, size) * 0.15f;
-        }
-        if (id.equals("wither")) {
-            float invulnerableScale = 2f - Math.min(220, Math.max(0, mob.getInvulnerableTicks())) / 220f * 0.5f;
-            return invulnerableScale;
-        }
-        if (id.equals("elder_guardian")) return 2.35f;
-        if (mob instanceof ArmorStand stand && stand.isSmall()) return 0.5f;
-        if (mob.isBabyState() && switch (id) {
-            case "goat", "hoglin", "mooshroom", "panda", "piglin", "polar_bear", "rabbit",
-                 "sniffer", "strider", "turtle", "wolf", "zoglin", "zombified_piglin",
-                 "zombie", "zombie_villager", "husk", "drowned" -> true;
-            default -> false;
-        }) return 0.5f;
-        return 1f;
     }
 
     static boolean usesSeparateIllagerArms(String id, VanillaMob mob) {
