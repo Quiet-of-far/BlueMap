@@ -1,0 +1,73 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Render repair GPU regressions</title>
+<style>body{background:#17202b;color:#e6edf3;font:16px monospace;padding:24px} .pass{color:#76e3a5}.fail{color:#ff8585}</style>
+<h1>Lowres boundary / highres overlap checks</h1>
+<p>Runs the production shaders and Canvas preparation in this browser.</p>
+<ol id="results"></ol>
+<script type="module">
+import * as THREE from '/node_modules/three/build/three.module.js';
+import {prepareLowresBoundaryTexture} from '/src/js/map/lowres/LowresBoundaryHeights.js';
+import {LOWRES_VERTEX_SHADER} from '/src/js/map/lowres/LowresVertexShader.js';
+import {LOWRES_FRAGMENT_SHADER} from '/src/js/map/lowres/LowresFragmentShader.js';
+const results = document.querySelector('#results');
+let failed = 0;
+function check(name, fn) {
+    const li = document.createElement('li');
+    try { fn(); li.className='pass'; li.textContent='PASS: '+name; }
+    catch(error) { failed++; li.className='fail'; li.textContent='FAIL: '+name+' — '+error.message; }
+    results.append(li);
+}
+function assert(ok, message) { if (!ok) throw Error(message); }
+const canvas = document.createElement('canvas'); canvas.width=33; canvas.height=66;
+const ctx=canvas.getContext('2d',{willReadFrequently:true});
+const pixels=ctx.createImageData(33,66);
+// One generated column, no written metadata at all in transparent columns.
+pixels.data.set([60,180,70,255],(16+16*33)*4);
+pixels.data.set([15,255,197,255],(16+49*33)*4); // -59
+ctx.putImageData(pixels,0,0);
+const texture = new THREE.Texture(canvas);
+check('transparent height survives Canvas premultiplication',()=>{
+    assert(prepareLowresBoundaryTexture(texture),'expected terrain');
+    const p=texture.image.getContext('2d').getImageData(0,33,1,1).data;
+    assert(p[1]===255 && p[2]===197 && p[3]===255, 'metadata bytes lost');
+    assert(texture.image.getContext('2d').getImageData(0,0,1,1).data[3]===0,'coverage changed');
+});
+const image=texture.image.getContext('2d').getImageData(0,0,33,66);
+// Fill colour to make a flat generated tile for GPU visibility tests.
+for(let i=0;i<33*33;i++) image.data.set([60,180,70,255],i*4);
+texture.image.getContext('2d').putImageData(image,0,0);
+texture.needsUpdate=true; texture.flipY=false;
+texture.minFilter=texture.magFilter=THREE.NearestFilter; texture.generateMipmaps=false;
+const maskData=new Uint8Array(2*2*4).fill(255);
+const mask=new THREE.DataTexture(maskData,2,2); mask.needsUpdate=true;
+const uniforms={
+    textureImage:{value:texture}, textureSize:{value:new THREE.Vector2(33,66)},
+    tileSize:{value:new THREE.Vector2(32,32)},meshStep:{value:new THREE.Vector2(16,16)},
+    voidHeight:{value:-65},preparedBoundaryHeights:{value:true},distance:{value:100},
+    sunlightStrength:{value:1},ambientLight:{value:.1},lod:{value:1},lodScale:{value:1},
+    voidColor:{value:new THREE.Vector3()},chunkBorders:{value:false},
+    hiresTileMap:{value:{map:mask,size:2,scale:new THREE.Vector2(32,32),translate:new THREE.Vector2(2,2),pos:new THREE.Vector2(-5,-8)}}
+};
+const renderer=new THREE.WebGLRenderer({alpha:true}); renderer.setSize(128,128);
+renderer.setClearColor(0,0); document.body.append(renderer.domElement);
+const target=new THREE.WebGLRenderTarget(32,32);
+const material=new THREE.ShaderMaterial({uniforms,vertexShader:LOWRES_VERTEX_SHADER,fragmentShader:LOWRES_FRAGMENT_SHADER});
+const geometry=new THREE.PlaneGeometry(32,32,2,2); geometry.rotateX(-Math.PI/2);geometry.translate(16,0,16);
+const mesh=new THREE.Mesh(geometry,material); mesh.position.set(-158,0,-254); mesh.frustumCulled=false;
+const scene=new THREE.Scene(); scene.add(mesh);
+const camera=new THREE.OrthographicCamera(-15,15,15,-15,.1,200); camera.position.set(-142,30,-238);
+camera.up.set(0,0,-1);camera.lookAt(-142,-59,-238);
+function visiblePixels(){
+    renderer.setRenderTarget(target);renderer.clear();renderer.render(scene,camera);
+    const bytes=new Uint8Array(32*32*4);renderer.readRenderTargetPixels(target,0,0,32,32,bytes);
+    renderer.setRenderTarget(null);renderer.render(scene,camera);
+    return bytes.filter((v,i)=>i%4===3 && v!==0).length;
+}
+check('loaded highres hides lowres at near distance',()=>assert(visiblePixels()===0,'overlapping lowres'));
+check('loaded highres hides lowres at distance 5000',()=>{uniforms.distance.value=5000;assert(visiblePixels()===0,'distant overlap');});
+check('unloaded highres leaves terrain visible',()=>{
+    maskData.fill(0);mask.needsUpdate=true;assert(visiblePixels()>900,'terrain missing or shader failure');
+});
+const p=document.createElement('p');p.id='summary';p.textContent=failed ? `${failed} failed` : 'All checks passed';results.after(p);
+</script>

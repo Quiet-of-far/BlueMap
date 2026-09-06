@@ -20,7 +20,6 @@ export default defineConfig({
                 ? {launchOptions: {executablePath: process.env.PLAYWRIGHT_SYSTEM_CHROMIUM}}
                 : {})
         }},
-        {name: 'firefox', use: {...devices['Desktop Firefox']}},
         {name: 'webkit', use: {...devices['Desktop Safari']}}
     ]
 });

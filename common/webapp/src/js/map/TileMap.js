@@ -22,7 +22,7 @@
  * OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
  * THE SOFTWARE.
  */
-import {ClampToEdgeWrapping, LinearFilter, NearestFilter, Texture} from "three";
+import {ClampToEdgeWrapping, NearestFilter, Texture} from "three";
 
 export class TileMap {
 
@@ -48,8 +48,8 @@ export class TileMap {
 
         this.texture = new Texture(this.canvas);
         this.texture.generateMipmaps = false;
-        this.texture.magFilter = LinearFilter;
-        this.texture.minFilter = LinearFilter;
+        this.texture.magFilter = NearestFilter;
+        this.texture.minFilter = NearestFilter;
         this.texture.wrapS = ClampToEdgeWrapping;
         this.texture.wrapT = ClampToEdgeWrapping;
         this.texture.flipY = false;

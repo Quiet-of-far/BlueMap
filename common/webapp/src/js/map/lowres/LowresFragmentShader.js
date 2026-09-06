@@ -72,11 +72,11 @@ float metaToLight(vec4 meta) {
 }
 
 vec2 posToColorUV(vec2 pos) {
-	return vec2((pos.x + 0.5) / textureSize.x, (min(pos.y, tileSize.y) + 0.5) / textureSize.y);
+	return (floor(clamp(pos, vec2(0.0), tileSize)) + 0.5) / textureSize;
 }
 
 vec2 posToMetaUV(vec2 pos) {
-	return vec2((pos.x + 0.5) / textureSize.x, (pos.y + 0.5) / textureSize.y + 0.5);
+	return posToColorUV(pos) + vec2(0.0, 0.5);
 }
 
 float visibleHeightOr(vec2 pos, float fallback) {
@@ -91,7 +91,10 @@ vec3 adjustColor(vec3 color) {
 
 void main() {
 	//discard if hires tile is loaded at that position
-	if (distance < 1000.0 && texture(hiresTileMap.map, ((vWorldPosition.xz - hiresTileMap.translate) / hiresTileMap.scale - hiresTileMap.pos) / hiresTileMap.size + 0.5).r > 0.75) discard;
+	vec2 cell = floor((vWorldPosition.xz - hiresTileMap.translate) / hiresTileMap.scale)
+		- hiresTileMap.pos + floor(vec2(hiresTileMap.size * 0.5));
+	if (all(greaterThanEqual(cell, vec2(0.0))) && all(lessThan(cell, vec2(hiresTileMap.size)))
+		&& texture(hiresTileMap.map, (cell + 0.5) / hiresTileMap.size).r > 0.5) discard;
 	
 	vec4 color = texture(textureImage, posToColorUV(vPosition.xz));
 	// Ungenerated columns are holes in the map, not a far-distance void floor.

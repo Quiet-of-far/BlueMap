@@ -58,13 +58,13 @@ export class LowresTileLoader {
             Math.ceil(100 / (lod * 2))
         );
         this.geometry = new PlaneGeometry(
-            tileSettings.tileSize.x + 1, tileSettings.tileSize.z + 1,
+            tileSettings.tileSize.x, tileSettings.tileSize.z,
             this.segments.x, this.segments.y
         );
         this.geometry.deleteAttribute('normal');
         this.geometry.deleteAttribute('uv');
         this.geometry.rotateX(-Math.PI / 2);
-        this.geometry.translate(tileSettings.tileSize.x / 2 + 1, 0, tileSettings.tileSize.x / 2 + 1);
+        this.geometry.translate(tileSettings.tileSize.x / 2, 0, tileSettings.tileSize.z / 2);
     }
 
     load = (tileX, tileZ, cancelCheck = () => false, force = false) => {

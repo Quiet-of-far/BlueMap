@@ -51,6 +51,9 @@ export function fillTransparentLowresHeights(pixels, width, imageHeight) {
         pixels[target] = pixels[source];
         pixels[target + 1] = pixels[source + 1];
         pixels[target + 2] = pixels[source + 2];
+        // Unwritten PNG metadata is fully transparent. Canvas would otherwise
+        // premultiply the copied height bytes back to zero when uploading it.
+        pixels[target + 3] = 255;
     }
     return true;
 }

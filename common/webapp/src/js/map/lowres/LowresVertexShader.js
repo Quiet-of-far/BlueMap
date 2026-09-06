@@ -50,11 +50,11 @@ float metaToHeight(vec4 meta) {
 }
 
 vec2 posToMetaUV(vec2 pos) {
-	return vec2((pos.x + 0.5) / textureSize.x, (pos.y + 0.5) / textureSize.y + 0.5);
+	return (floor(clamp(pos, vec2(0.0), tileSize)) + 0.5) / textureSize + vec2(0.0, 0.5);
 }
 
 float alphaAt(vec2 pos) {
-	return texture(textureImage, vec2((pos.x + 0.5) / textureSize.x, (pos.y + 0.5) / textureSize.y)).a;
+	return texture(textureImage, posToMetaUV(pos) - vec2(0.0, 0.5)).a;
 }
 
 float heightAt(vec2 pos) {
@@ -101,9 +101,8 @@ void main() {
 	vPosition = position;
 	
 	vec4 meta = texture(textureImage, posToMetaUV(position.xz));
-	vec4 color = texture(textureImage, vec2((position.x + 0.5) / textureSize.x,
-		(position.z + 0.5) / textureSize.y));
-	float height = color.a > 0.0 || preparedBoundaryHeights
+	float alpha = alphaAt(position.xz);
+	float height = alpha > 0.0 || preparedBoundaryHeights
 		? metaToHeight(meta) : nearestVisibleHeight(position.xz);
 	vPosition.y = height + 1.0 - position.x * 0.0001 - position.z * 0.0002; //including small offset-tilt to prevent z-fighting
 	

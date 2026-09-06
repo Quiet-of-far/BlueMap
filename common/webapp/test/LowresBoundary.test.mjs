@@ -36,7 +36,11 @@ for (let x = 0; x < 5; x++) {
     assert.equal(pixels[x * 4 + 3], x === 2 ? 255 : 0, "colour alpha must be preserved");
     assert.equal(pixels[metadata + x * 4 + 1], 0xff);
     assert.equal(pixels[metadata + x * 4 + 2], 0xc5);
+    if (x !== 2) assert.equal(pixels[metadata + x * 4 + 3], 255,
+        'filled metadata must survive Canvas premultiplication');
 }
+assert.doesNotMatch(LOWRES_FRAGMENT_SHADER, /distance < 1000\.0 && texture\(hiresTileMap/);
+assert.match(LOWRES_FRAGMENT_SHADER, /floor\(\(vWorldPosition.xz - hiresTileMap.translate\)/);
 
 assert.equal(fillTransparentLowresHeights(new Uint8ClampedArray(3 * 2 * 4), 3, 2), false,
     "an entirely transparent lowres tile must not produce a visible mesh");
