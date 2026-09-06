@@ -84,6 +84,32 @@ directory.
 
 该命令会自动发现存档中的维度。导出结果可部署到任意静态文件托管服务；在线玩家和世界自动更新功能会被主动禁用。使用 `export --help` 可查看维度筛选、资源包配置、Cloudflare Pages 输出限制检查、洞穴剔除控制、渲染并发以及安全替换现有输出目录等选项。
 
+#### Export targets / 导出目标
+
+`--target` accepts three values (the default is `generic`):
+
+`--target` 支持以下三个值（默认为 `generic`）：
+
+| Value / 参数值 | Behaviour / 行为 |
+| --- | --- |
+| `generic` | Produces a platform-neutral static site without platform-specific limit warnings. Suitable for a local HTTP server, object storage, or another static host. / 生成不含平台限制警告的通用静态站点，适用于本地 HTTP 服务、对象存储或其他静态托管平台。 |
+| `github-pages` | Produces the same static site and warns in `export-report.json` if its size exceeds the GitHub Pages 1 GiB published-site limit. / 生成相同的静态站点，并在站点超过 GitHub Pages 的 1 GiB 发布限制时写入报告警告。 |
+| `cloudflare-pages` | Adds a `_headers` file with long-lived immutable caching for `/maps/*`, and reports the Cloudflare Pages file-count and per-file limits. / 额外生成 `_headers` 缓存规则，并检查 Cloudflare Pages 的文件数量及单文件大小限制。 |
+
+Every target uses relative resource URLs and creates `.nojekyll`, so a `generic` export can also be hosted on GitHub Pages. The exact GitHub target name is `github-pages`, not `github-page`.
+
+所有目标都使用相对资源 URL 并生成 `.nojekyll`，因此 `generic` 输出同样可以部署到 GitHub Pages。GitHub 目标的准确名称是 `github-pages`，不是 `github-page`。
+
+#### Export options / 导出参数
+
+The required options are `--world`, `--output`, and `--minecraft-version`. Optional controls are `--config`, `--dimensions`, `--target`, `--threads`, `--no-cave-culling`, `--force`, and `--help`. Run the following command for the authoritative syntax:
+
+必填参数为 `--world`、`--output` 和 `--minecraft-version`。可选参数包括 `--config`、`--dimensions`、`--target`、`--threads`、`--no-cave-culling`、`--force` 和 `--help`。可通过以下命令查看准确语法：
+
+```shell
+java -jar bluemap-cli.jar export --help
+```
+
 Here you can see how many servers are using BlueMap:
 
 [![BlueMap Graph](https://metrics.bluecolored.de/bluemap/graph.php?1)](https://metrics.bluecolored.de/)
