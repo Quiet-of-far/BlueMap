@@ -7,6 +7,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import de.bluecolored.bluemap.core.map.hires.entity.EntityRendererType;
 import de.bluecolored.bluemap.core.util.Key;
+import de.bluecolored.bluemap.entities.entity.VanillaMob;
 import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
@@ -18,8 +19,16 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
 
 class VanillaMobResourceAuditTest {
+    @Test
+    void doesNotInferVindicatorAttackPoseFromItsSavedAxe() {
+        VanillaMob neutral = new VanillaMob();
+        assertFalse(VanillaMobRenderer.usesSeparateIllagerArms("vindicator", neutral));
+        assertTrue(VanillaMobRenderer.usesSeparateIllagerArms("pillager", neutral));
+    }
+
     @Test
     void auditsEveryBundledEntityStateAndGeneratedModel() throws IOException {
         Path root = extensionRoot();
@@ -107,6 +116,68 @@ class VanillaMobResourceAuditTest {
                 floats(head.getAsJsonObject("faces").getAsJsonObject("east").getAsJsonArray("uv_vertices")));
         assertArrayEquals(new float[]{2f, 0f, 4f, 0f, 4f, 2f, 2f, 2f},
                 floats(head.getAsJsonObject("faces").getAsJsonObject("up").getAsJsonArray("uv_vertices")));
+    }
+
+    @Test
+    void staticPosesAndOverlayOriginsMatchVanilla() throws IOException {
+        Path models = extensionRoot().resolve("models/entity/generated");
+        for (String entity : new String[]{"skeleton", "stray", "bogged", "wither_skeleton",
+                "zombie", "zombie_villager", "zombified_piglin", "husk", "drowned"}) {
+            JsonObject model = JsonParser.parseString(Files.readString(models.resolve(entity + ".json"))).getAsJsonObject();
+            for (var value : model.getAsJsonArray("elements")) {
+                JsonObject element = value.getAsJsonObject();
+                if (Set.of("left_arm", "right_arm").contains(element.get("name").getAsString()))
+                    assertEquals(0f, element.getAsJsonArray("part_rotation").get(0).getAsFloat(), .0001f, entity);
+            }
+        }
+
+        assertLayerAnchor(models, "drowned", "drowned_clothing", "right_arm");
+        assertLayerAnchor(models, "skeleton", "stray_clothing", "right_arm");
+        assertLayerAnchor(models, "bogged", "bogged_clothing", "right_arm");
+        assertLayerAnchor(models, "wither", "wither_armor", "shoulders");
+
+        JsonObject breeze = JsonParser.parseString(Files.readString(models.resolve("breeze.json"))).getAsJsonObject();
+        assertEquals(24f, transformY(breeze, "head"), .0001f);
+    }
+
+    @Test
+    void specialModelsRetainSourcePartsAndRestPoses() throws IOException {
+        Path models = extensionRoot().resolve("models/entity/generated");
+        JsonObject charge = JsonParser.parseString(Files.readString(
+                models.resolve("projectiles/wind_charge.json"))).getAsJsonObject();
+        assertEquals(3, charge.getAsJsonArray("elements").size());
+        int windParts = 0;
+        for (var value : charge.getAsJsonArray("elements"))
+            if (value.getAsJsonObject().get("name").getAsString().equals("wind")) windParts++;
+        assertEquals(2, windParts);
+
+        JsonObject crystal = JsonParser.parseString(Files.readString(
+                models.resolve("vehicles/end_crystal.json"))).getAsJsonObject();
+        for (var value : crystal.getAsJsonArray("elements"))
+            assertEquals(0f, value.getAsJsonObject().getAsJsonArray("transform").get(7).getAsFloat(), .0001f);
+
+        JsonObject boat = JsonParser.parseString(Files.readString(
+                models.resolve("vehicles/boat/oak.json"))).getAsJsonObject();
+        JsonObject paddle = find(boat, "left_paddle");
+        assertEquals(-.6544985f, paddle.getAsJsonArray("part_rotation").get(0).getAsFloat(), .0001f);
+        assertNotEquals(0f, paddle.getAsJsonArray("part_rotation").get(1).getAsFloat(), .0001f);
+    }
+
+    private static void assertLayerAnchor(Path models, String base, String layer, String anchor) throws IOException {
+        JsonObject baseJson = JsonParser.parseString(Files.readString(models.resolve(base + ".json"))).getAsJsonObject();
+        JsonObject layerJson = JsonParser.parseString(Files.readString(
+                models.resolve("layers").resolve(layer + ".json"))).getAsJsonObject();
+        assertEquals(transformY(baseJson, anchor), transformY(layerJson, anchor), .0001f, layer);
+    }
+
+    private static float transformY(JsonObject model, String name) {
+        return find(model, name).getAsJsonArray("transform").get(7).getAsFloat();
+    }
+
+    private static JsonObject find(JsonObject model, String name) {
+        for (var value : model.getAsJsonArray("elements"))
+            if (name.equals(value.getAsJsonObject().get("name").getAsString())) return value.getAsJsonObject();
+        throw new AssertionError("missing model part " + name);
     }
 
     private static float[] floats(com.google.gson.JsonArray values) {

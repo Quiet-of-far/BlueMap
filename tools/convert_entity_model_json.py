@@ -695,6 +695,24 @@ def neutralize_static_poses(root):
         path.write_text(json.dumps(data, indent=2) + "\n")
         print(path)
 
+    # Use a shared named bone to remove any remaining geometry-dependent
+    # baseline difference (notably WitherBossModel's rotated inflated tail).
+    for layer, base, anchor in (
+            ("drowned_clothing", "drowned", "right_arm"),
+            ("stray_clothing", "skeleton", "right_arm"),
+            ("bogged_clothing", "bogged", "right_arm"),
+            ("wither_armor", "wither", "shoulders")):
+        layer_path = root / "layers" / f"{layer}.json"
+        base_path = root / f"{base}.json"
+        layer_data = json.loads(layer_path.read_text())
+        base_data = json.loads(base_path.read_text())
+        base_y = next(e["transform"][7] for e in base_data["elements"] if e.get("name") == anchor)
+        layer_y = next(e["transform"][7] for e in layer_data["elements"] if e.get("name") == anchor)
+        delta = layer_y - base_y
+        for element in layer_data["elements"]:
+            element["transform"][7] -= delta
+        layer_path.write_text(json.dumps(layer_data, indent=2) + "\n")
+
 
 def main():
     if len(sys.argv) == 3 and sys.argv[1] == "--generate-special-models":

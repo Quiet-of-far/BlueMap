@@ -91,11 +91,18 @@ public final class MobEquipmentRenderer {
         // transforms directly to vertices, therefore they must be issued in
         // reverse order. Building one MatrixM4f with its pre-multiply helpers
         // used to move the item behind and below the entity.
-        model.initialize(start)
+        applyHandAttachment(model.initialize(start), hand, right);
+    }
+
+    /** Applies the 1.21.1 ItemInHandLayer transform in BlueMap coordinates. */
+    public static void applyHandAttachment(TileModelView model, EntitySkeleton.Bone hand, boolean right) {
+        model
                 .translate(-0.5f, -0.5f, -0.5f)
-                .translate(right ? 1f / 16f : -1f / 16f, 0.125f, -0.625f)
+                // Conjugate the vanilla attachment by the source-to-BlueMap
+                // Y reflection retained in EntitySkeleton.blockTransform().
+                .translate(right ? 1f / 16f : -1f / 16f, -0.125f, -0.625f)
                 .rotate(180f, 0f, 1f, 0f)
-                .rotate(-90f, 1f, 0f, 0f)
+                .rotate(90f, 1f, 0f, 0f)
                 .transform(hand.blockTransform());
     }
 
