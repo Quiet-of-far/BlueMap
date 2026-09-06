@@ -58,6 +58,7 @@ public class VillagerRenderer extends CustomResourceModelRenderer {
     @Override
     public void render(Entity entity, BlockNeighborhood block, Part part, TileModelView tileModel) {
         if (!(entity instanceof Villager villager)) return;
+        int entityStart = tileModel.getTileModel().size();
 
         boolean wandering = entity.getId().equals(Key.minecraft("wandering_trader"));
         boolean zombie = entity instanceof ZombieVillager;
@@ -94,7 +95,7 @@ public class VillagerRenderer extends CustomResourceModelRenderer {
         // LivingEntityRenderer applies these vanilla model scales around the
         // feet pivot (the generated model is authored in 1/16-block pixels).
         float modelScale = villager.getAge() < 0 ? 0.46875f : 0.9375f;
-        tileModel.scale(modelScale, modelScale, modelScale);
+        tileModel.initialize(entityStart).scale(modelScale, modelScale, modelScale);
         if (part.isTransformed()) tileModel.transform(part.getTransformMatrix());
     }
 

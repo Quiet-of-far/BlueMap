@@ -60,19 +60,31 @@ public final class StaticItemRenderer {
 
     static void applyDisplayTransform(Model model, String context, TileModelView target) {
         if (context == null) return;
-        Model.DisplayTransform transform = model.getDisplay().get(context);
+        // Item definitions use third_person_right_hand, whereas legacy model
+        // display transforms use thirdperson_righthand (also on 1.21.1).
+        String key = switch (context) {
+            case "third_person_right_hand" -> "thirdperson_righthand";
+            case "third_person_left_hand" -> "thirdperson_lefthand";
+            case "first_person_right_hand" -> "firstperson_righthand";
+            case "first_person_left_hand" -> "firstperson_lefthand";
+            default -> context;
+        };
+        Model.DisplayTransform transform = model.getDisplay().get(key);
+        if (transform == null && key.endsWith("lefthand"))
+            transform = model.getDisplay().get(key.replace("lefthand", "righthand"));
         if (transform == null) return;
         float[] scale = vector(transform.getScale(), 1f, 1f, 1f);
         float[] rotation = vector(transform.getRotation(), 0f, 0f, 0f);
         float[] translation = vector(transform.getTranslation(), 0f, 0f, 0f);
+        boolean left = key.endsWith("lefthand");
         // Item-model display transforms use the center of the 0..1 model as
         // their pivot. Applying them around the block origin shifts every
         // scaled or rotated item inside item frames and item displays.
         target.translate(-0.5f, -0.5f, -0.5f)
                 .scale(scale[0], scale[1], scale[2])
-                .rotateXYZ(rotation[0], rotation[1], rotation[2])
+                .rotateXYZ(rotation[0], left ? -rotation[1] : rotation[1], left ? -rotation[2] : rotation[2])
                 .translate(
-                        0.5f + translation[0] / 16f,
+                        0.5f + (left ? -translation[0] : translation[0]) / 16f,
                         0.5f + translation[1] / 16f,
                         0.5f + translation[2] / 16f
                 );

@@ -48,6 +48,7 @@ public class VanillaMobRenderer extends CustomResourceModelRenderer {
     @Override
     public void render(Entity entity, BlockNeighborhood block, Part part, TileModelView tileModel) {
         if (!(entity instanceof VanillaMob mob)) return;
+        int entityStart = tileModel.getTileModel().size();
         String id = entity.getId().getValue();
         Model model = new ResourcePath<Model>(Key.MINECRAFT_NAMESPACE, "entity/generated/" + id)
                 .getResource(getModelProvider());
@@ -89,7 +90,10 @@ public class VanillaMobRenderer extends CustomResourceModelRenderer {
             renderLayer(entity, block, "slime_outer", Key.minecraft("entity/slime/slime"), tileModel);
         if (id.equals("breeze")) {
             renderLayer(entity, block, "breeze_wind", Key.minecraft("entity/breeze/breeze_wind"), tileModel);
-            renderOverlay(entity, block, model, Key.minecraft("entity/breeze/breeze_eyes"), tileModel);
+            Model unfiltered = new ResourcePath<Model>(Key.MINECRAFT_NAMESPACE, "entity/generated/breeze")
+                    .getResource(getModelProvider());
+            renderOverlay(entity, block, filterParts(unfiltered, e -> "eyes".equals(e.getName())),
+                    Key.minecraft("entity/breeze/breeze_eyes"), tileModel);
         }
         if (id.equals("wither") && mob.isWitherPowered())
             renderLayer(entity, block, "wither_armor", Key.minecraft("entity/wither/wither_armor"), tileModel);
@@ -101,6 +105,7 @@ public class VanillaMobRenderer extends CustomResourceModelRenderer {
             renderLayer(entity, block, "drowned_clothing", Key.minecraft("entity/zombie/drowned_outer_layer"), tileModel);
 
         float scale = recipe.scale(id, mob);
+        tileModel.initialize(entityStart);
         if (scale != 1f) tileModel.scale(scale, scale, scale);
         if (part.isTransformed()) tileModel.transform(part.getTransformMatrix());
     }
@@ -120,12 +125,17 @@ public class VanillaMobRenderer extends CustomResourceModelRenderer {
         Model geometry = new ResourcePath<Model>(Key.MINECRAFT_NAMESPACE, "entity/generated/layers/" + layer)
                 .getResource(getModelProvider());
         if (geometry != null) {
+            int start = tileModel.getTileModel().size();
             int flags = RenderMaterial.NO_CULL;
             if (layer.contains("outer") || layer.contains("wind"))
                 flags |= RenderMaterial.TRANSLUCENT | RenderMaterial.NO_DEPTH_WRITE;
-            if (layer.contains("armor") || layer.contains("spots"))
+            if (layer.contains("spots"))
                 flags |= RenderMaterial.ADDITIVE | RenderMaterial.FULLBRIGHT | RenderMaterial.NO_DEPTH_WRITE;
+            if (layer.equals("wither_armor")) flags |= RenderMaterial.ADDITIVE;
             super.render(entity, block, bindTexture(geometry, texture), TintColorProvider.NO_TINT, flags, tileModel);
+            if (layer.equals("wither_armor"))
+                for (int i = start; i < tileModel.getTileModel().size(); i++)
+                    tileModel.getTileModel().setColor(i, .5f, .5f, .5f);
         }
     }
 
@@ -172,7 +182,7 @@ public class VanillaMobRenderer extends CustomResourceModelRenderer {
             case "strider" -> List.of(Key.minecraft("entity/strider/" +
                     ("cold".equals(mob.variantName()) ? "strider_cold" : "strider")),
                     Key.minecraft("entity/strider/strider"));
-            case "wither" -> mob.getInvulnerableTicks() > 0
+            case "wither" -> mob.usesWitherInvulnerableTexture()
                     ? List.of(Key.minecraft("entity/wither/wither_invulnerable"),
                               Key.minecraft("entity/wither/wither"))
                     : List.of(Key.minecraft("entity/wither/wither"));
@@ -224,6 +234,7 @@ public class VanillaMobRenderer extends CustomResourceModelRenderer {
 
     private static boolean visiblePart(String id, VanillaMob mob, Element element) {
         String name = element.getName();
+        if (id.equals("breeze") && "eyes".equals(name)) return false;
         if (mob instanceof ArmorStand stand) {
             if (stand.isInvisible() || stand.isMarker()) return false;
             if (!stand.isShowArms() && (name.equals("right_arm") || name.equals("left_arm"))) return false;
@@ -236,8 +247,9 @@ public class VanillaMobRenderer extends CustomResourceModelRenderer {
             default -> false;
         }) {
             boolean separateArms = usesSeparateIllagerArms(id, mob);
-            return separateArms ? !"arms".equals(name)
-                    : !"right_arm".equals(name) && !"left_arm".equals(name) && !"left_shoulder".equals(name);
+            // left_shoulder is a CHILD of crossed arms, not a free arm.
+            return separateArms ? !"arms".equals(name) && !"arms".equals(element.getParent())
+                    : !"right_arm".equals(name) && !"left_arm".equals(name);
         }
         return true;
     }

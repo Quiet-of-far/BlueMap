@@ -92,18 +92,26 @@ public final class MobEquipmentRenderer {
         // reverse order. Building one MatrixM4f with its pre-multiply helpers
         // used to move the item behind and below the entity.
         applyHandAttachment(model.initialize(start), hand, right);
+        if (entity instanceof de.bluecolored.bluemap.entities.entity.ZombieVillager villager) {
+            float scale = villager.getAge() < 0 ? .46875f : .9375f;
+            model.scale(scale, scale, scale);
+        } else if (entity instanceof VanillaMob mob && mob.isBabyState()) {
+            model.scale(.5f, .5f, .5f);
+        }
     }
 
     /** Applies the 1.21.1 ItemInHandLayer transform in BlueMap coordinates. */
     public static void applyHandAttachment(TileModelView model, EntitySkeleton.Bone hand, boolean right) {
         model
                 .translate(-0.5f, -0.5f, -0.5f)
-                // Conjugate the vanilla attachment by the source-to-BlueMap
-                // Y reflection retained in EntitySkeleton.blockTransform().
-                .translate(right ? 1f / 16f : -1f / 16f, -0.125f, -0.625f)
+                .translate(right ? 1f / 16f : -1f / 16f, 0.125f, -0.625f)
                 .rotate(180f, 0f, 1f, 0f)
-                .rotate(90f, 1f, 0f, 0f)
-                .transform(hand.blockTransform());
+                .rotate(-90f, 1f, 0f, 0f)
+                // Bone matrix ends in Fy to accept reflected cuboids, but an
+                // item is not a reflected cuboid: cancel that Fy explicitly.
+                .scale(1f, -1f, 1f)
+                .transform(hand.blockTransform())
+                .invertOrientation();
     }
 
     private EntitySkeleton.Bone handBone(Entity entity, boolean right) {
@@ -111,7 +119,12 @@ public final class MobEquipmentRenderer {
         Model source = new ResourcePath<Model>(Key.MINECRAFT_NAMESPACE, "entity/generated/" + id)
                 .getResource(resourcePack.getModels()::get);
         if (source == null) return null;
-        return EntitySkeleton.fromModel(source).bone(right ? "right_arm" : "left_arm");
+        EntitySkeleton.Bone bone = EntitySkeleton.fromModel(source).bone(right ? "right_arm" : "left_arm");
+        if (bone != null && Set.of("skeleton", "stray", "bogged", "wither_skeleton").contains(id)) {
+            // SkeletonModel.translateToHand shifts the slim arm by one model pixel.
+            bone.transform().m03 += (right ? 1 : -1) * (id.equals("wither_skeleton") ? 1.2f : 1f);
+        }
+        return bone;
     }
 
     private void renderHeadBlock(Entity entity, BlockNeighborhood block, TileModelView model, Key itemId) {
@@ -123,7 +136,7 @@ public final class MobEquipmentRenderer {
 
     private void renderMooshrooms(Entity entity, BlockNeighborhood block, TileModelView model, Key mushroom) {
         // MushroomCowMushroomLayer (1.21.1): two back mushrooms and one
-        // attached through the head ModelPart. The item model is centred in
+        // attached through the head ModelPart. The block model is centred in
         // block coordinates before applying the renderer's source transforms.
         renderBackMushroom(entity, block, model, mushroom, false);
         renderBackMushroom(entity, block, model, mushroom, true);
@@ -133,9 +146,10 @@ public final class MobEquipmentRenderer {
         if (!renderBlock(entity, block, mushroom, model.initialize())) return;
         TileModelView attachment = model.initialize(start)
                 .translate(-0.5f, -0.5f, -0.5f)
-                .translate(0f, -0.7f, -0.2f)
+                .scale(-1f, -1f, 1f)
                 .rotate(-78f, 0f, 1f, 0f)
-                .scale(-1f, -1f, 1f);
+                .translate(0f, -0.7f, -0.2f)
+                .scale(1f, -1f, 1f).invertOrientation();
         if (head != null) attachment.transform(head.blockTransform());
     }
 
@@ -148,9 +162,10 @@ public final class MobEquipmentRenderer {
                 .scale(-1f, -1f, 1f)
                 .rotate(-48f, 0f, 1f, 0f);
         if (second) attachment.translate(0.1f, 0f, -0.6f).rotate(42f, 0f, 1f, 0f);
-        // LivingEntityRenderer's model-space Y reflection and 24-pixel
-        // baseline turn the source layer's -0.35 into +1.15 block units.
-        attachment.translate(0.2f, 1.15f, 0.5f);
+        // C * T(.2,-.35,.5) * Ry(...) * S(-1,-1,1) * T(-.5).
+        // C is the SAME Ty(24/16) * Fy used by the cow cuboids.
+        attachment.translate(0.2f, -0.35f, 0.5f)
+                .scale(1f, -1f, 1f).translate(0f, 1.5f, 0f).invertOrientation();
     }
 
     private EntitySkeleton.Bone handBone(Entity entity, String name) {

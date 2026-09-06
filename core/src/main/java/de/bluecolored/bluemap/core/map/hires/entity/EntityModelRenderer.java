@@ -76,7 +76,8 @@ public class EntityModelRenderer {
         // correction used by ordinary entity models.
         if (entity instanceof DisplayEntity)
             tileModel.rotateYXZ(entity.getRotation().getY(), -entity.getRotation().getX(), 0f);
-        else if (!(entity instanceof ItemFrameEntity) && !(entity instanceof PaintingEntity))
+        else if (!(entity instanceof ItemFrameEntity) && !(entity instanceof PaintingEntity)
+                && !entity.getId().getValue().equals("arrow") && !entity.getId().getValue().equals("spectral_arrow"))
             tileModel.rotateYXZ(0f, 180f - entity.getRotation().getX(), 0f);
     }
 

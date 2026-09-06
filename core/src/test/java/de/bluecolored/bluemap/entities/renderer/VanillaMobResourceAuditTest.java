@@ -127,7 +127,9 @@ class VanillaMobResourceAuditTest {
             for (var value : model.getAsJsonArray("elements")) {
                 JsonObject element = value.getAsJsonObject();
                 if (Set.of("left_arm", "right_arm").contains(element.get("name").getAsString()))
-                    assertEquals(0f, element.getAsJsonArray("part_rotation").get(0).getAsFloat(), .0001f, entity);
+                    assertEquals(Set.of("skeleton", "stray", "bogged", "wither_skeleton").contains(entity)
+                                    ? 0f : (float) (-Math.PI / 2.25),
+                            element.getAsJsonArray("part_rotation").get(0).getAsFloat(), .0001f, entity);
             }
         }
 
@@ -137,7 +139,7 @@ class VanillaMobResourceAuditTest {
         assertLayerAnchor(models, "wither", "wither_armor", "shoulders");
 
         JsonObject breeze = JsonParser.parseString(Files.readString(models.resolve("breeze.json"))).getAsJsonObject();
-        assertEquals(24f, transformY(breeze, "head"), .0001f);
+        assertEquals(19.75f, transformY(breeze, "head"), .0001f);
     }
 
     @Test

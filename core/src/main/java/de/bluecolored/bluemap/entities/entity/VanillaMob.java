@@ -44,7 +44,7 @@ public class VanillaMob extends AgeEntity {
     /** Optional persistent mirrors used by command-created/static showcase mobs. */
     @NBTName("Aggressive") boolean aggressive;
     @NBTName("Sheared") boolean sheared;
-    /** Wither spawn/charge timer; non-zero uses the charged armor layer. */
+    /** Spawn timer controls the skin flash/scale, independently of armor. */
     @NBTName("Invul") int invulnerableTicks;
     @NBTName("Health") float health = Float.NaN;
     @NBTName("attributes") List<Map<String, Object>> attributes = List.of();
@@ -90,12 +90,34 @@ public class VanillaMob extends AgeEntity {
             Object rawId = attribute.containsKey("id") ? attribute.get("id") : attribute.get("Name");
             if (rawId == null || !rawId.toString().endsWith("max_health")) continue;
             Object rawBase = attribute.containsKey("base") ? attribute.get("base") : attribute.get("Base");
-            if (rawBase instanceof Number number && number.floatValue() > 0f) return number.floatValue();
+            if (rawBase instanceof Number number && number.floatValue() > 0f) {
+                double base = number.doubleValue(), additions = 0, baseMultiplier = 0, totalMultiplier = 1;
+                Object rawModifiers = attribute.containsKey("modifiers") ? attribute.get("modifiers") : attribute.get("Modifiers");
+                if (rawModifiers instanceof List<?> modifiers) for (Object raw : modifiers) {
+                    if (!(raw instanceof Map<?, ?> modifier)) continue;
+                    Object amount = modifier.containsKey("amount") ? modifier.get("amount") : modifier.get("Amount");
+                    Object operation = modifier.containsKey("operation") ? modifier.get("operation") : modifier.get("Operation");
+                    if (!(amount instanceof Number n) || !Double.isFinite(n.doubleValue())) continue;
+                    String op = String.valueOf(operation);
+                    switch (op) {
+                        case "0", "add_value" -> additions += n.doubleValue();
+                        case "1", "add_multiplied_base" -> baseMultiplier += n.doubleValue();
+                        case "2", "add_multiplied_total" -> totalMultiplier *= 1 + n.doubleValue();
+                        default -> { }
+                    }
+                }
+                double result = (base + additions) * (1 + baseMultiplier) * totalMultiplier;
+                return Double.isFinite(result) ? (float) Math.max(1, Math.min(1024, result)) : vanillaDefault;
+            }
         }
         return vanillaDefault;
     }
 
     public boolean isWitherPowered() {
         return !Float.isNaN(health) && health <= maxHealth(300f) * 0.5f;
+    }
+
+    public boolean usesWitherInvulnerableTexture() {
+        return invulnerableTicks > 0 && (invulnerableTicks > 80 || invulnerableTicks / 5 % 2 != 1);
     }
 }

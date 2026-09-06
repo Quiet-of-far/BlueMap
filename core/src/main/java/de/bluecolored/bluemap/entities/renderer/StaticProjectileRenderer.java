@@ -19,7 +19,7 @@ import de.bluecolored.bluemap.core.world.mca.entity.ItemStackData;
 import de.bluecolored.bluemap.entities.entity.DroppedItem;
 
 /** Deterministic static equivalents of the 1.21.1 projectile renderers. */
-final class StaticProjectileRenderer {
+public final class StaticProjectileRenderer {
     private final StaticItemRenderer itemRenderer;
     private final TextureGallery textures;
     private final CustomResourceModelRenderer modelRenderer;
@@ -56,17 +56,39 @@ final class StaticProjectileRenderer {
     private void renderArrow(Entity entity, String id, BlockNeighborhood block, TileModelView target) {
         Key texture = Key.minecraft("entity/projectiles/" + (id.equals("spectral_arrow") ? "spectral_arrow" : "arrow"));
         if (!textures.contains(texture)) return;
-        int material = RenderMaterial.pack(textures.get(texture), RenderMaterial.NO_CULL);
+        addArrow(target, textures.get(texture), block.getSunLightLevel(), block.getBlockLightLevel(),
+                entity.getRotation().getX(), entity.getRotation().getY());
+    }
+
+    /** ArrowRenderer (1.21.1), shake=0. Six source quads, atlas 32x32. */
+    public static void addArrow(TileModelView target, int material, int sky, int light, float yaw, float pitch) {
         int start = target.getTileModel().size();
-        SpecialEntityRenderUtil.addDoubleSidedQuad(target.initialize(), material,
-                -0.45f, -0.45f, 0.45f, 0.45f, 0f,
-                block.getSunLightLevel(), block.getBlockLightLevel());
-        int cross = target.getTileModel().size();
-        SpecialEntityRenderUtil.addDoubleSidedQuad(target.initialize(), material,
-                -0.45f, -0.45f, 0.45f, 0.45f, 0f,
-                block.getSunLightLevel(), block.getBlockLightLevel());
-        target.initialize(cross).rotate(90f, 0f, 1f, 0f);
-        orientPitch(entity, target.initialize(start));
+        quad(target, material, sky, light, new float[]{-7,-2,-2, -7,-2,2, -7,2,2, -7,2,-2},
+                new float[]{0,.15625f, .15625f,.15625f, .15625f,.3125f, 0,.3125f});
+        quad(target, material, sky, light, new float[]{-7,2,-2, -7,2,2, -7,-2,2, -7,-2,-2},
+                new float[]{0,.15625f, .15625f,.15625f, .15625f,.3125f, 0,.3125f});
+        for (int i = 1; i <= 4; i++) {
+            int first = target.getTileModel().size();
+            quad(target, material, sky, light, new float[]{-8,-2,0, 8,-2,0, 8,2,0, -8,2,0},
+                    new float[]{0,0, .5f,0, .5f,.15625f, 0,.15625f});
+            target.initialize(first).rotate(i * 90f, 1, 0, 0);
+        }
+        target.initialize(start).translate(-4,0,0).scale(.05625f,.05625f,.05625f)
+                .rotate(45,1,0,0).rotate(pitch,0,0,1).rotate(yaw - 90,0,1,0);
+    }
+
+    private static void quad(TileModelView target, int material, int sky, int light, float[] p, float[] uv) {
+        int first = target.initialize().add(2);
+        var tile = target.getTileModel();
+        int[][] triangles = {{0,1,2}, {0,2,3}};
+        for (int i = 0; i < 2; i++) {
+            int a = triangles[i][0], b = triangles[i][1], c = triangles[i][2];
+            int face = first + i;
+            tile.setPositions(face, p[3*a],p[3*a+1],p[3*a+2], p[3*b],p[3*b+1],p[3*b+2], p[3*c],p[3*c+1],p[3*c+2]);
+            tile.setUvs(face,uv[2*a],uv[2*a+1],uv[2*b],uv[2*b+1],uv[2*c],uv[2*c+1]);
+            tile.setMaterialIndex(face,material).setSunlight(face,sky).setBlocklight(face,light)
+                    .setColor(face,1,1,1).setAOs(face,1,1,1);
+        }
     }
 
     private void renderTrident(Entity entity, BlockNeighborhood block, TileModelView target) {

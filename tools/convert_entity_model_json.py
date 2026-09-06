@@ -715,6 +715,9 @@ def neutralize_static_poses(root):
 
 
 def main():
+    if len(sys.argv) == 3 and sys.argv[1] == "--source-rest-1.21.1":
+        source_rest_1211(Path(sys.argv[2]))
+        return
     if len(sys.argv) == 3 and sys.argv[1] == "--generate-special-models":
         generate_special_models(Path(sys.argv[2]))
         return
@@ -773,6 +776,63 @@ def main():
         output.parent.mkdir(parents=True, exist_ok=True)
         output.write_text(json.dumps(converted, indent=2) + "\n")
         print(output)
+
+
+def source_rest_1211(root):
+    """Idempotent 1.21.1 setupAnim(attack=0,time=0) corrections.
+
+    Constants checked against official client 30c73b1, classes fut/fuh/fya.
+    Never compute origins from bounding boxes: layers share source pivots.
+    """
+    fy = [[1, 0, 0, 0], [0, -1, 0, 0], [0, 0, 1, 0], [0, 0, 0, 1]]
+
+    def set_pose(element, xyz, rotation, baseline=24):
+        pose = dict(zip(('x', 'y', 'z', 'xRot', 'yRot', 'zRot'), [*xyz, *rotation]))
+        m = multiply(multiply(translation(0, baseline, 0), fy), multiply(part_matrix(pose), fy))
+        element['pivot'] = list(xyz)
+        element['part_rotation'] = list(rotation)
+        element['transform'] = [v for row in m for v in row]
+
+    for name in ('zombie', 'husk', 'drowned', 'zombie_villager', 'zombified_piglin',
+                 'layers/drowned_clothing'):
+        path = root / (name + '.json')
+        model = json.loads(path.read_text())
+        for e in model['elements']:
+            if e['name'] in ('right_arm', 'left_arm'):
+                right = e['name'] == 'right_arm'
+                # AnimationUtils.animateZombieArms(false,0,0): 80deg raised,
+                # 0.1 yaw and 0.1 bob Z. The left/right arguments are swapped.
+                set_pose(e, e['pivot'], [-math.pi / 2.25, -.1 if right else .1, .1 if right else -.1])
+        path.write_text(json.dumps(model, indent=2) + '\n')
+
+    for name in ('breeze', 'layers/breeze_wind'):
+        path = root / (name + '.json')
+        model = json.loads(path.read_text())
+        for e in model['elements']:
+            m = e['transform']
+            if e['name'].startswith('rod_'):
+                m[7] = 19.0  # body(0), rods(8), rod(-3): 24 - 5
+            elif e['name'] in ('head', 'eyes'):
+                m[7] = 19.75  # setupAnim sets head.y = 4 + cos(0)/4
+            elif e['name'] == 'wind_bottom':
+                m[3], m[7], m[11] = -.25, 0., 0.
+            elif e['name'] == 'wind_mid':
+                m[3], m[7], m[11] = -.25, 7., .8
+            elif e['name'] == 'wind_top':
+                m[3], m[7], m[11] = .35, 13., .8
+        path.write_text(json.dumps(model, indent=2) + '\n')
+
+    for name in ('wither', 'layers/wither_armor'):
+        path = root / (name + '.json')
+        model = json.loads(path.read_text())
+        for e in model['elements']:
+            xyz, rot = e['pivot'], e['part_rotation']
+            if e['name'] == 'ribcage': rot = [.115 * math.pi, 0, 0]
+            elif e['name'] == 'tail':
+                xyz = [-2., 6.9 + 10 * math.cos(.115 * math.pi), -.5 + 10 * math.sin(.115 * math.pi)]
+                rot = [.365 * math.pi, 0, 0]
+            set_pose(e, xyz, rot)
+        path.write_text(json.dumps(model, indent=2) + '\n')
 
 
 if __name__ == "__main__":
